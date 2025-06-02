@@ -1,13 +1,14 @@
 # nolint
-
+library(yaml)
 library(dplyr)
 library(readxl)
 library(tidyverse)
 
 # Save most recent linelists for delay dist. analysis
-tx_date <- "2025-05-28"
-nm_date <- "2025-05-28"
-start_date <- as.Date("2025-01-27") # get rid of first week of data
+config <- read_yaml(file.path("input", "config.yaml"))
+tx_date <- config$tx_date
+nm_date <- config$nm_date
+start_date <- config$start_date # get rid of first week of data
 
 # If Texas LL file isn't already in correct format, simplify file name
 if (list.files(

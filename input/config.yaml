@@ -1,0 +1,17 @@
+tx_date: "2025-05-28"       # date of texas linelist
+nm_date: "2025-05-28"       # date of new mexico linelist
+start_date: "2025-01-27"    # start date of inclusion for modeling
+gt_mode: 11.7               # mode for gamma distribution of generation time
+gt_shape: 9.0               # shape for gamma distribution of generation time
+gt_days: [0, 29]            # days for gamma distribution of generation time
+inc_mode: 10.0              # mode for gamma distribution of incubation period
+inc_shape: 9.0              # shape for gamma distribution of incubation period
+inc_days: [0, 29]           # days for gamma distribution of incubation period
+pdate_upr: 1                # size of window for primary date (rash)
+sdate_upr: 3                # size of window for secondary date (cdc report) # KG WHY 3 DAYS
+rt_prior_mean: 3.0          # prior mean for reproduction number
+rt_prior_sd: 1.5            # prior standard deviation for reproduction number
+obs_mean: 0.7               # prior mean for observation probability
+obs_sd: 0.25                # prior standard deviation for observation probability
+cores: 8                    # number of cores to use for parallel processing
+seed: 12345                 # random seed

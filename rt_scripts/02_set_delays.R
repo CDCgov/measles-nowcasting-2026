@@ -1,11 +1,14 @@
 library(EpiNow2)
 library(tidyverse)
+library(yaml)
+
+config <- read_yaml(file.path("input", "config.yaml"))
 
 # generation interval
-mode <- 11.7
-shape <- 9
+mode <- config$gt_mode
+shape <- config$gt_shape
 rate <- (shape - 1) / mode
-days <- 0:29
+days <- config$gt_days[1]:config$gt_days[2]
 
 gt <- EpiNow2::Gamma(shape = shape, rate = rate, max = 30)
 write_rds(gt, file.path("output", "generation_interval.rds"))
@@ -15,10 +18,10 @@ plot(gt)
 dev.off()
 
 # incubation period
-mode <- 10.0
-shape <- 9
+mode <- config$inc_mode
+shape <- config$inc_shape
 rate <- (shape - 1) / mode
-days <- 0:29
+days <- config$inc_days[1]:config$inc_days[2]
 
 incubation_period <- EpiNow2::Gamma(shape = shape, rate = rate, max = 30)
 write_rds(incubation_period, file.path("output", "incubation_period.rds"))

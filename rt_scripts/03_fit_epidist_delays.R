@@ -4,8 +4,11 @@ library(epidist) # see: https://github.com/epinowcast/epidist
 library(tidybayes) # uses add_edpred_draws function
 library(modelr) # uses data_grid function
 library(EpiNow2)
+library(yaml)
 
 ##### Load the cleaned data #####
+config <- read_yaml(file.path("input", "config.yaml"))
+
 raw_data <- read_csv(file.path("output", "cleaned_linelists.csv"))
 
 raw_data_delays <- raw_data |>
@@ -97,8 +100,12 @@ epidist_ll <- raw_data |>
   filter(is.na(rash_date) == FALSE) |>
   mutate(sdate_lwr = as.Date(cdc_entry_date)) |>
   mutate(pdate_lwr = as.Date(rash_date)) |>
-  mutate(sdate_upr = as.Date(cdc_entry_date) + 3) |> # KG - why 3 instead of 1
-  mutate(pdate_upr = as.Date(rash_date) + 1) |>
+  mutate(
+    sdate_upr = as.Date(cdc_entry_date) + config$sdate_upr
+  ) |>
+  mutate(
+    pdate_upr = as.Date(rash_date) + config$pdate_upr
+  ) |>
   as_epidist_linelist_data()
 
 # truncation of recent data?
@@ -113,7 +120,7 @@ fit <- epidist(
   family = lognormal(),
   algorithm = "sampling",
   chains = 2,
-  cores = 2,
+  cores = config$cores,
   refresh = ifelse(interactive(), 250, 0),
   seed = 1,
 )
@@ -171,9 +178,9 @@ fit_state <- epidist(
   family = lognormal(),
   algorithm = "sampling",
   chains = 2,
-  cores = 2,
+  cores = config$cores,
   refresh = ifelse(interactive(), 250, 0),
-  seed = 1,
+  seed = config$seed,
 )
 
 write_rds(fit_state, file.path("output", "epidist_fit_state.rds"))
@@ -186,7 +193,7 @@ expectation_draws_state <- marginal |>
 epred_state_figure <- expectation_draws_state |>
   ggplot(aes(x = .epred, y = state)) +
   stat_halfeye() +
-  labs(x = "", y = "", title = "State-stratified", tag = "B") +
+  labs(x = "", y = "", title = "State-stratified") +
   theme_minimal()
 
 ggsave(
@@ -204,7 +211,7 @@ pmf_state_figure <- draws_state_pmf |>
   geom_bar(aes(y = after_stat(
     count / ave(count, PANEL, FUN = sum)
   ))) +
-  labs(x = "", y = "", title = "state-stratified", tag = "B") +
+  labs(x = "", y = "", title = "state-stratified") +
   facet_grid(. ~ state) +
   scale_x_continuous(limits = c(0, 60)) +
   theme_minimal()
