@@ -3,6 +3,7 @@ library(ggplot2)
 library(epidist) # see: https://github.com/epinowcast/epidist
 library(tidybayes) # uses add_edpred_draws function
 library(modelr) # uses data_grid function
+library(EpiNow2)
 
 ##### Load the cleaned data #####
 raw_data <- read_csv(file.path("output", "cleaned_linelists.csv"))
@@ -295,5 +296,6 @@ write_csv(
 )
 
 # incubation + reporting delay = combined delay
+incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
 combined_delays <- incubation_period + reporting_delay_dist_fit
 write_rds(combined_delays, file.path("output", "combined_delays.rds"))

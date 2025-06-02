@@ -1,4 +1,5 @@
 library(EpiNow2)
+library(tidyverse)
 
 # generation interval
 mode <- 11.7
