@@ -9,6 +9,9 @@
 *.bin
 *.xls
 *.xlsx
+*.rds
+
+/output
 
 # Documents
 *.doc
