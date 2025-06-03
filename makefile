@@ -15,5 +15,6 @@ move_output:
 	mv output/*.csv $(OUTDIR) 2>/dev/null || true
 	mv output/*.rds $(OUTDIR) 2>/dev/null || true
 	mv output/*.png $(OUTDIR) 2>/dev/null || true
+	cp input/config.yaml $(OUTDIR)/config.yaml
 
 .PHONY: all run_scripts move_output

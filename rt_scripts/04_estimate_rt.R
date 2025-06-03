@@ -1,15 +1,17 @@
 library(EpiNow2)
 library(tidyverse)
+library(yaml)
 
 ##### read data and set priors #####
 data <- read_csv(file.path("output", "rash_onset_counts.csv"))
+config <- read_yaml(file.path("input", "config.yaml"))
 
-rt_prior_mean <- 3.0
-rt_prior_sd <- 1.5
+rt_prior_mean <- config$rt_prior_mean
+rt_prior_sd <- config$rt_prior_sd
 
 # for models with underreporting
-obs_mean <- 0.7
-obs_sd <- 0.25
+obs_mean <- config$obs_mean
+obs_sd <- config$obs_sd
 
 # delay distributions
 gt <- read_rds(file.path("output", "generation_interval.rds"))
@@ -31,9 +33,9 @@ fit <- epinow(
   obs = obs_opts(),
   truncation = epinow2_trunc,
   stan = stan_opts(
-    cores = 4,
+    cores = config$cores,
     chains = 4,
-    seed = 123456,
+    seed = config$seed,
     control = list(
       adapt_delta = 0.99,
       max_treedepth = 12
@@ -58,15 +60,15 @@ fit_underreporting <- epinow(
   data,
   generation_time = epinow2_gt,
   delays = epinow2_delay,
-  rt = rt_opts(LogNormal(mean = 3, sd = 1.5)),
+  rt = rt_opts(LogNormal(mean = config$rt_prior_mean, sd = config$rt_prior_sd)),
   forecast = forecast_opts(horizon = 14),
   gp = gp_opts(),
   obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
   truncation = epinow2_trunc,
   stan = stan_opts(
-    cores = 4,
+    cores = config$cores,
     chains = 4,
-    seed = 123456,
+    seed = config$seed,
     control = list(
       adapt_delta = 0.99,
       max_treedepth = 12
