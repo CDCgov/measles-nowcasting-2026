@@ -2,7 +2,7 @@ library(EpiNow2)
 library(tidyverse)
 
 ##### read data and set priors #####
-data <- read_csv(file.path("output", "cdc_entry_counts.csv"))
+data <- read_csv(file.path("output", "rash_onset_counts.csv"))
 
 rt_prior_mean <- 3.0
 rt_prior_sd <- 1.5
@@ -14,10 +14,11 @@ obs_sd <- 0.25
 # delay distributions
 gt <- read_rds(file.path("output", "generation_interval.rds"))
 incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
-combined_delays <- read_rds(file.path("output", "combined_delays.rds"))
+trunc_delay <- read_rds(file.path("output", "reporting_delay.rds"))
 
+epinow2_trunc <- trunc_opts(dist = trunc_delay)
 epinow2_gt <- generation_time_opts(gt)
-epinow2_delay <- delay_opts(combined_delays)
+epinow2_delay <- delay_opts(incubation_period)
 
 ##### Estimate Rt (no underreporting) #####
 fit <- epinow(
@@ -28,6 +29,7 @@ fit <- epinow(
   forecast = forecast_opts(horizon = 14),
   gp = gp_opts(),
   obs = obs_opts(),
+  truncation = epinow2_trunc,
   stan = stan_opts(
     cores = 4,
     chains = 4,
@@ -60,6 +62,7 @@ fit_underreporting <- epinow(
   forecast = forecast_opts(horizon = 14),
   gp = gp_opts(),
   obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
+  truncation = epinow2_trunc,
   stan = stan_opts(
     cores = 4,
     chains = 4,
