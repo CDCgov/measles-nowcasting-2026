@@ -304,5 +304,4 @@ write_csv(
 
 # incubation + reporting delay = combined delay
 incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
-combined_delays <- incubation_period + reporting_delay_dist_fit
-write_rds(combined_delays, file.path("output", "combined_delays.rds"))
+write_rds(reporting_delay_dist_fit, file.path("output", "reporting_delay.rds"))
