@@ -1,5 +1,5 @@
-tx_date: "2025-05-28"       # date of texas linelist
-nm_date: "2025-05-28"       # date of new mexico linelist
+tx_date: "2025-06-03"       # date of texas linelist
+nm_date: "2025-06-03"       # date of new mexico linelist
 start_date: "2025-01-27"    # start date of inclusion for modeling
 gt_mode: 11.7               # mode for gamma distribution of generation time
 gt_shape: 9.0               # shape for gamma distribution of generation time

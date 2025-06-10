@@ -12,7 +12,7 @@ start_date <- config$start_date # get rid of first week of data
 
 # If Texas LL file isn't already in correct format, simplify file name
 if (list.files(
-  path = "input/",
+  path = "input",
   pattern = paste0("TX_Rep_", tx_date),
   full.names = TRUE
 )
@@ -49,7 +49,7 @@ raw_tx <- read_xlsx(file.path("input", paste0("CFA_Report_TX_Rep_", tx_date, ".x
 
 # If New Mexico LL file isn't already in correct format, simplify file name
 if (list.files(
-  path = "input/",
+  path = "input",
   pattern = paste0("NM_Rep_", nm_date),
   full.names = TRUE
 )
@@ -86,6 +86,19 @@ raw_data <- bind_rows(raw_nm, raw_tx)
 write.csv(raw_data,
   file.path("output", "cleaned_linelists.csv"),
   row.names = FALSE
+)
+
+linelist_plot <- raw_data |>
+  group_by(rash_date, state) |>
+  count() |>
+  ggplot(aes(rash_date, n)) +
+  geom_col() +
+  facet_grid(factor(state, levels = c("TX", "NM")) ~ ., scales = "free_y") +
+  labs(y = "Number of cases", x = "Rash onset date") +
+  theme_minimal()
+
+ggsave(file.path("output", "linelist_plot.png"),
+  plot = linelist_plot, width = 7, height = 5
 )
 
 # Save aggregated linelists for Rt model
