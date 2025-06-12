@@ -1,5 +1,5 @@
-tx_date: "2025-06-03"       # date of texas linelist
-nm_date: "2025-06-03"       # date of new mexico linelist
+tx_date: "2025-06-10"       # date of texas linelist
+nm_date: "2025-06-10"       # date of new mexico linelist
 start_date: "2025-01-27"    # start date of inclusion for modeling
 gt_mode: 11.7               # mode for gamma distribution of generation time
 gt_shape: 9.0               # shape for gamma distribution of generation time
@@ -13,5 +13,6 @@ rt_prior_mean: 3.0          # prior mean for reproduction number
 rt_prior_sd: 1.5            # prior standard deviation for reproduction number
 obs_mean: 0.7               # prior mean for observation probability
 obs_sd: 0.25                # prior standard deviation for observation probability
-cores: 8                    # number of cores to use for parallel processing
+cores: 16                   # number of cores to use for parallel processing
+samples: 10000              # number of posterior samples
 seed: 12345                 # random seed

@@ -16,7 +16,15 @@ obs_sd <- config$obs_sd
 # delay distributions
 gt <- read_rds(file.path("output", "generation_interval.rds"))
 incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
-trunc_delay <- read_rds(file.path("output", "reporting_delay.rds"))
+
+# reporting/truncation depends on vintage
+if (config$tx_date > "2025-05-05") {
+  # use the reporting delay distribution from the latest data
+  trunc_delay <- read_rds(file.path("output", "reporting_delay.rds"))
+} else {
+  use_delay <- "output/rt_analysis_2025-05-06"
+  trunc_delay <- read_rds(file.path(use_delay, "reporting_delay.rds"))
+}
 
 epinow2_trunc <- trunc_opts(dist = trunc_delay)
 epinow2_gt <- generation_time_opts(gt)
@@ -67,6 +75,7 @@ fit_underreporting <- epinow(
   truncation = epinow2_trunc,
   stan = stan_opts(
     cores = config$cores,
+    samples = config$samples,
     chains = 4,
     seed = config$seed,
     control = list(
