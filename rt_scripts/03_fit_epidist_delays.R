@@ -9,11 +9,20 @@ library(yaml)
 ##### Load the cleaned data #####
 config <- read_yaml(file.path("input", "config.yaml"))
 
-if (config$tx_date > "2025-05-05") {
+# nolintstart
+if (config$tx_date > "2025-05-05" &&
+  config$use_fit_delay) { # nolint
   raw_data <- read_csv(file.path("output", "cleaned_linelists.csv"))
+  # nolintend
 
   raw_data_delays <- raw_data |>
     mutate(delay = as.numeric(cdc_entry_date - rash_date))
+
+  if (config$use_filtered_fit_delay) {
+    raw_data_delays <- raw_data_delays |>
+      mutate(delay = ifelse(delay == 1, 2, delay)) |>
+      mutate(delay = delay - 1)
+  }
 
   ##### Plot reporting histogram #####
   p1 <- raw_data_delays |>
@@ -305,5 +314,15 @@ if (config$tx_date > "2025-05-05") {
 
   # incubation + reporting delay = combined delay
   incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
-  write_rds(reporting_delay_dist_fit, file.path("output", "reporting_delay.rds")) # nolint
+  write_rds(
+    reporting_delay_dist_fit,
+    file.path("output", "reporting_delay.rds")
+  )
+} else {
+  reporting_delay_dist_manual <- trunc_opts(dist = NonParametric(config$report_delay_manual)) # nolint
+
+  write_rds(
+    reporting_delay_dist_manual,
+    file.path("output", "reporting_delay_manual.rds")
+  )
 }

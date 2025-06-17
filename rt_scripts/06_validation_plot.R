@@ -4,7 +4,7 @@ library(yaml)
 # Read in nowcasts
 nowcasts <- sort(list.files(
   "output",
-  pattern = "^rt_analysis",
+  pattern = "manual", # manual, fitted, or filtered
   full.names = TRUE
 ))
 latest <- nowcasts[length(nowcasts)]
@@ -59,6 +59,19 @@ vintage_results_df |>
     y = "Reported Cases",
   ) +
   theme_minimal() +
-  theme(legend.position = "none")
+  theme(
+    legend.position = "none",
+    axis.title = element_text(size = 18),
+    axis.text = element_text(size = 14),
+    strip.text = element_text(size = 16),
+    plot.title = element_text(size = 20, face = "bold"),
+    plot.subtitle = element_text(size = 16)
+  )
 
-ggsave("output/nowcast_vs_true_reported_cases.png", width = 10, height = 6)
+ggsave(
+  file.path(
+    "output",
+    "nowcast_vs_true_reported_cases.png"
+  ),
+  width = 10, height = 6
+)
