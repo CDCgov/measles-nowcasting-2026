@@ -4,7 +4,7 @@ library(yaml)
 # Read in nowcasts
 nowcasts <- sort(list.files(
   "output",
-  pattern = "manual", # manual, fitted, or filtered
+  pattern = "manual", # manual, fitted, or data
   full.names = TRUE
 ))
 latest <- nowcasts[length(nowcasts)]
