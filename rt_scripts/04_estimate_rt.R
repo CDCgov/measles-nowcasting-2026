@@ -21,7 +21,7 @@ incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
 if (config$reporting_delay_type == "data") {
   trunc_delay <- read_rds(file.path("output", "reporting_delay_empirical.rds"))
 } else if (config$reporting_delay_type == "fit") {
-  trunc_delay <- read_rds(file.path("output", "reporting_delay.rds"))
+  trunc_delay <- read_rds(file.path("output", "reporting_delay_epidist.rds"))
 } else {
   trunc_delay <- read_rds(file.path("output", "reporting_delay_manual.rds"))
 }

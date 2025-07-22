@@ -4,7 +4,7 @@ library(yaml)
 # Read in nowcasts
 nowcasts <- sort(list.files(
   "output",
-  pattern = "manual", # manual, fitted, or data
+  pattern = "fitted", # manual, fitted, or empirical
   full.names = TRUE
 ))
 latest <- nowcasts[length(nowcasts)]
@@ -34,8 +34,8 @@ vintage_results_df <- bind_rows(vintage_results) |>
 vintage_results_df |>
   filter(
     vintage_date %in% as.Date(c(
-      "2025-03-18", "2025-04-01", "2025-04-25",
-      "2025-05-06", "2025-05-21", "2025-06-06"
+      "2025-04-01", "2025-04-16",
+      "2025-05-09", "2025-05-28", "2025-06-17"
     )),
     date < vintage_date
   ) |>
@@ -71,7 +71,7 @@ vintage_results_df |>
 ggsave(
   file.path(
     "output",
-    "nowcast_vs_true_reported_cases.png"
+    "empirical_nowcast_vs_true_reported_cases.png"
   ),
   width = 10, height = 6
 )

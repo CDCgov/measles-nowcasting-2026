@@ -5,9 +5,14 @@ library(tidybayes) # uses add_edpred_draws function
 library(modelr) # uses data_grid function
 library(EpiNow2)
 library(yaml)
+library(readxl)
 
 ##### Load recent linelist to filter from #####
 config <- read_yaml(file.path("input", "config.yaml"))
+
+if (!config$reporting_delay_type %in% c("fit", "data", "manual")) {
+  stop("config$reporting_delay_type must be one of 'fit', 'data', or 'manual'")
+}
 
 recent_tx_raw <- list.files(
   path = "input",
@@ -28,7 +33,7 @@ clean_tx <- raw_tx |>
     cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
   ) |>
   select(rash_date, cdc_entry_date) |>
-  filter(rash_date >= start_date) |>
+  filter(rash_date >= config$start_date) |>
   mutate(state = "TX")
 
 clean_nm <- raw_nm |>
@@ -37,12 +42,16 @@ clean_nm <- raw_nm |>
     cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
   ) |>
   select(rash_date, cdc_entry_date) |>
-  filter(rash_date >= start_date) |>
+  filter(rash_date >= config$start_date) |>
   mutate(state = "NM")
 
 delay_data <- bind_rows(clean_nm, clean_tx) |>
   mutate(delay = as.numeric(cdc_entry_date - rash_date)) |>
-  filter(cdc_entry_date < config$tx_date)
+  filter(
+    cdc_entry_date < config$tx_date,
+    cdc_entry_date >= config$start_date,
+    delay >= 0, !is.na(delay)
+  )
 
 #### Correcting index day for delays ####
 if (config$correct_index_day) {
