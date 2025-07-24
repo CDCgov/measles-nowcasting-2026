@@ -5,108 +5,147 @@ library(tidybayes) # uses add_edpred_draws function
 library(modelr) # uses data_grid function
 library(EpiNow2)
 library(yaml)
+library(readxl)
 
-##### Load the cleaned data #####
+##### Load recent linelist to filter from #####
 config <- read_yaml(file.path("input", "config.yaml"))
 
-# nolintstart
-if (config$tx_date > "2025-05-05" &&
-  config$use_fit_delay) { # nolint
-  raw_data <- read_csv(file.path("output", "cleaned_linelists.csv"))
-  # nolintend
+if (!config$reporting_delay_type %in% c("fit", "data", "manual")) {
+  stop("config$reporting_delay_type must be one of 'fit', 'data', or 'manual'")
+}
 
-  raw_data_delays <- raw_data |>
-    mutate(delay = as.numeric(cdc_entry_date - rash_date))
+recent_tx_raw <- list.files(
+  path = "input",
+  pattern = paste0("CFA_Report_TX_Rep_", config$delay_dataset),
+  full.names = TRUE
+)
+recent_nm_raw <- list.files(
+  path = "input",
+  pattern = paste0("CFA_Report_NM_Rep_", config$delay_dataset),
+  full.names = TRUE
+)
+raw_tx <- read_xlsx(recent_tx_raw)
+raw_nm <- read_xlsx(recent_nm_raw)
 
-  if (config$use_filtered_fit_delay) {
-    raw_data_delays <- raw_data_delays |>
-      mutate(delay = ifelse(delay == 1, 2, delay)) |>
-      mutate(delay = delay - 1)
-  }
+clean_tx <- raw_tx |>
+  mutate(
+    rash_date = as.Date(`Rash Onset Date`),
+    cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
+  ) |>
+  select(rash_date, cdc_entry_date) |>
+  filter(rash_date >= config$start_date) |>
+  mutate(state = "TX")
 
-  ##### Plot reporting histogram #####
-  p1 <- raw_data_delays |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "Reporting delay, all data ",
-      x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
+clean_nm <- raw_nm |>
+  mutate(
+    rash_date = as.Date(`Rash Onset Date`),
+    cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
+  ) |>
+  select(rash_date, cdc_entry_date) |>
+  filter(rash_date >= config$start_date) |>
+  mutate(state = "NM")
 
-  p2 <- raw_data_delays |>
-    filter(state == "NM") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "Reporting delay, NM",
-      x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
-
-  p3 <- raw_data_delays |>
-    filter(state == "TX") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "Reporting delay, TX ",
-      x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
-
-  delay_hists <- gridExtra::grid.arrange(p1, p2, p3, ncol = 2)
-  ggsave(file.path("output", "reporting_delay_histogram.png"),
-    plot = delay_hists, width = 7, height = 5
+delay_data <- bind_rows(clean_nm, clean_tx) |>
+  mutate(delay = as.numeric(cdc_entry_date - rash_date)) |>
+  filter(
+    cdc_entry_date < config$tx_date,
+    cdc_entry_date >= config$start_date,
+    delay >= 0, !is.na(delay)
   )
 
-  a <- raw_data_delays |>
-    filter(cdc_entry_date < "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "DB entry before Apr 01, 2025 ",
-      x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
+#### Correcting index day for delays ####
+if (config$correct_index_day) {
+  delay_data <- delay_data |>
+    mutate(delay = ifelse(delay == 1, 2, delay)) |>
+    mutate(delay = delay - 1)
+}
 
-  b <- raw_data_delays |>
-    filter(cdc_entry_date > "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "DB entry after Apr 01, 2025",
-      x = "Delay rash onset + DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
+#### Plot delays ####
+p1 <- delay_data |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "Reporting delay, all data ",
+    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
 
-  c <- raw_data_delays |>
-    filter(rash_date < "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "Rash onset before Apr 01, 2025 ",
-      x = "Delay rash onset + DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
+p2 <- delay_data |>
+  filter(state == "NM") |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "Reporting delay, NM",
+    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
 
-  d <- raw_data_delays |>
-    filter(rash_date > "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = "Rash onset after Apr 01, 2025",
-      x = "Delay rash onset + DB Entry", y = "Frequency"
-    ) +
-    theme_minimal()
+p3 <- delay_data |>
+  filter(state == "TX") |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "Reporting delay, TX ",
+    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
 
-  delay_time <- gridExtra::grid.arrange(a, b, c, d)
+delay_hists <- gridExtra::grid.arrange(p1, p2, p3, ncol = 2)
+ggsave(file.path("output", "reporting_delay_histogram.png"),
+  plot = delay_hists, width = 7, height = 5
+)
 
-  ggsave(file.path("output", "reporting_delay_temporal_histogram.png"),
-    plot = delay_time, width = 7, height = 5
-  )
+a <- delay_data |>
+  filter(cdc_entry_date < "2025-04-01") |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "DB entry before Apr 01, 2025 ",
+    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
 
+b <- delay_data |>
+  filter(cdc_entry_date > "2025-04-01") |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "DB entry after Apr 01, 2025",
+    x = "Delay rash onset + DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
+
+c <- delay_data |>
+  filter(rash_date < "2025-04-01") |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "Rash onset before Apr 01, 2025 ",
+    x = "Delay rash onset + DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
+
+d <- delay_data |>
+  filter(rash_date > "2025-04-01") |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  labs(
+    title = "Rash onset after Apr 01, 2025",
+    x = "Delay rash onset + DB Entry", y = "Frequency"
+  ) +
+  theme_minimal()
+
+delay_time <- gridExtra::grid.arrange(a, b, c, d)
+
+ggsave(file.path("output", "reporting_delay_temporal_histogram.png"),
+  plot = delay_time, width = 7, height = 5
+)
+
+#### set delay depending on config specifcation ####
+if (config$reporting_delay_type == "fit") {
+  message("Used reporting delay distribution fit with epidist")
   ##### Epidist fitting #####
-  epidist_ll <- raw_data |>
+  epidist_ll <- delay_data |>
     filter(is.na(rash_date) == FALSE) |>
     mutate(sdate_lwr = as.Date(cdc_entry_date)) |>
     mutate(pdate_lwr = as.Date(rash_date)) |>
@@ -226,11 +265,11 @@ if (config$tx_date > "2025-05-05" &&
     scale_x_continuous(limits = c(0, 60)) +
     theme_minimal()
 
-  ggsave(file.path("output", "reporting_delay_pmf_state.png"), pmf_state_figure)
+  ggsave(file.path("output", "reporting_delay_pmf_state.png"), pmf_state_figure) # nolint
 
   ##### Extracting onset to reporting delay distribution parameters - #####
   # comparing distributions esimated using different methods
-  delays <- raw_data_delays$delay[is.na(raw_data_delays$delay) == FALSE]
+  delays <- delay_data$delay[is.na(delay_data$delay) == FALSE]
 
   # version 1: using inbuilt function to bootstrap estimate
   out_b <- bootstrapped_dist_fit(delays,
@@ -316,9 +355,26 @@ if (config$tx_date > "2025-05-05" &&
   incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
   write_rds(
     reporting_delay_dist_fit,
-    file.path("output", "reporting_delay.rds")
+    file.path("output", "reporting_delay_epidist.rds")
+  )
+} else if (config$reporting_delay_type == "data") {
+  message("Used empirical reporting delay distribution")
+
+  delays <- delay_data$delay
+  all_delays <- 1:60
+
+  # Tabulate with all possible delays
+  tab <- table(factor(delays, levels = all_delays))
+  pmf <- as.numeric(tab) / sum(tab)
+
+  reporting_delay_dist_empirical <- trunc_opts(dist = NonParametric(pmf)) # nolint
+
+  write_rds(
+    reporting_delay_dist_empirical,
+    file.path("output", "reporting_delay_empirical.rds")
   )
 } else {
+  message("Used manually specified reporting delay distribution")
   reporting_delay_dist_manual <- trunc_opts(dist = NonParametric(config$report_delay_manual)) # nolint
 
   write_rds(

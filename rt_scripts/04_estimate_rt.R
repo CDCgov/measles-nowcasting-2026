@@ -17,10 +17,11 @@ obs_sd <- config$obs_sd
 gt <- read_rds(file.path("output", "generation_interval.rds"))
 incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
 
-# reporting/truncation depends on vintage
-if (config$tx_date > "2025-05-05" && config$use_fit_delay) {
-  # use the reporting delay distribution from the latest data
-  trunc_delay <- read_rds(file.path("output", "reporting_delay.rds"))
+# reporting / truncation based on setup
+if (config$reporting_delay_type == "data") {
+  trunc_delay <- read_rds(file.path("output", "reporting_delay_empirical.rds"))
+} else if (config$reporting_delay_type == "fit") {
+  trunc_delay <- read_rds(file.path("output", "reporting_delay_epidist.rds"))
 } else {
   trunc_delay <- read_rds(file.path("output", "reporting_delay_manual.rds"))
 }
