@@ -9,33 +9,19 @@ tx_date <- config$tx_date
 nm_date <- config$nm_date
 start_date <- config$start_date # get rid of first week of data
 
-if (as.Date(tx_date) < as.Date("2025-03-19")) {
-  stop("This script relies on data from linelists after 2025-03-18")
-}
-
 # Find the dataset corresponding to the config
 tx_dataset <- list.files(
   path = "input",
   pattern = paste0("CFA_Report_TX_Rep_", tx_date),
   full.names = TRUE
 )
-nm_dataset <- list.files(
-  path = "input",
-  pattern = paste0("CFA_Report_NM_Rep_", tx_date),
-  full.names = TRUE
-)
-if (length(tx_dataset) > 0) {
+if (length(tx_dataset) == 1) {
   raw_tx <- read_xlsx(tx_dataset)
-}
-if (length(nm_dataset) > 0) {
-  raw_nm <- read_xlsx(nm_dataset)
-}
-
-# Clean linelists and save
-if ("Rash Onset Date_d" %in% names(raw_nm)) {
-  raw_nm <- raw_nm |> rename(`Rash Onset Date` = `Rash Onset Date_d`)
+} else {
+  stop("No unique TX dataset found for the specified date.")
 }
 
+# Clean texas data
 if ("Date of Entry to CDC DB" %in% names(raw_tx)) {
   clean_tx <- raw_tx |>
     mutate(
@@ -45,15 +31,6 @@ if ("Date of Entry to CDC DB" %in% names(raw_tx)) {
     select(rash_date, cdc_entry_date) |>
     filter(rash_date >= start_date) |>
     mutate(state = "TX", confirm = 1)
-
-  clean_nm <- raw_nm |>
-    mutate(
-      rash_date = as.Date(`Rash Onset Date`),
-      cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
-    ) |>
-    select(rash_date, cdc_entry_date) |>
-    filter(rash_date >= start_date) |>
-    mutate(state = "NM", confirm = 1)
 } else {
   clean_tx <- raw_tx |>
     mutate(
@@ -62,17 +39,47 @@ if ("Date of Entry to CDC DB" %in% names(raw_tx)) {
     select(rash_date) |>
     filter(rash_date >= start_date) |>
     mutate(state = "TX", confirm = 1)
+}
+raw_data <- clean_tx
 
-  clean_nm <- raw_nm |>
-    mutate(
-      rash_date = as.Date(`Rash Onset Date`),
-    ) |>
-    select(rash_date) |>
-    filter(rash_date >= start_date) |>
-    mutate(state = "NM", confirm = 1)
+# clean NM data
+if (as.Date(nm_date) >= as.Date("2025-04-08")) { # no data before 4/8
+  nm_dataset <- list.files(
+    path = "input",
+    pattern = paste0("CFA_Report_NM_Rep_", tx_date),
+    full.names = TRUE
+  )
+  if (length(nm_dataset) == 1) {
+    raw_nm <- read_xlsx(nm_dataset)
+  } else {
+    stop("No unique NM dataset found for the specified date.")
+  }
+  # Clean linelists and save
+  if ("Rash Onset Date_d" %in% names(raw_nm)) {
+    raw_nm <- raw_nm |> rename(`Rash Onset Date` = `Rash Onset Date_d`)
+  }
+
+  if ("Date of Entry to CDC DB" %in% names(raw_nm)) {
+    clean_nm <- raw_nm |>
+      mutate(
+        rash_date = as.Date(`Rash Onset Date`),
+        cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
+      ) |>
+      select(rash_date, cdc_entry_date) |>
+      filter(rash_date >= start_date) |>
+      mutate(state = "NM", confirm = 1)
+  } else {
+    clean_nm <- raw_nm |>
+      mutate(
+        rash_date = as.Date(`Rash Onset Date`),
+      ) |>
+      select(rash_date) |>
+      filter(rash_date >= start_date) |>
+      mutate(state = "NM", confirm = 1)
+  }
+  raw_data <- bind_rows(clean_nm, clean_tx)
 }
 
-raw_data <- bind_rows(clean_nm, clean_tx)
 write.csv(raw_data,
   file.path("output", "cleaned_linelists.csv"),
   row.names = FALSE

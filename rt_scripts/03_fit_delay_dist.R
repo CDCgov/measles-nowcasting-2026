@@ -373,7 +373,7 @@ if (config$reporting_delay_type == "fit") {
     reporting_delay_dist_empirical,
     file.path("output", "reporting_delay_empirical.rds")
   )
-} else {
+} else if (config$reporting_delay_type == "manual") {
   message("Used manually specified reporting delay distribution")
   reporting_delay_dist_manual <- trunc_opts(dist = NonParametric(config$report_delay_manual)) # nolint
 
@@ -381,4 +381,6 @@ if (config$reporting_delay_type == "fit") {
     reporting_delay_dist_manual,
     file.path("output", "reporting_delay_manual.rds")
   )
+} else {
+  stop("config$reporting_delay_type must be one of 'fit', 'data', or 'manual'")
 }

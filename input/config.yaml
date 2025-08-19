@@ -1,5 +1,5 @@
-tx_date: "2025-06-17"       # date of texas linelist
-nm_date: "2025-06-17"       # date of new mexico linelist
+tx_date: "2025-04-16"       # date of texas linelist
+nm_date: "2025-04-16"       # date of new mexico linelist
 delay_dataset: "2025-07-18" # dataset to use to filter delays from
 start_date: "2025-01-27"    # start date of inclusion for modeling
 gt_mode: 11.7               # mode for gamma distribution of generation time
@@ -8,7 +8,7 @@ gt_days: [0, 29]            # days for gamma distribution of generation time
 inc_mode: 10.0              # mode for gamma distribution of incubation period
 inc_shape: 9.0              # shape for gamma distribution of incubation period
 inc_days: [0, 29]           # days for gamma distribution of incubation period
-reporting_delay_type: "fit"  # "data", "fit", or "manual" for reporting delay handling
+reporting_delay_type: "manual"  # "data", "fit", or "manual" for reporting delay handling
 correct_index_day: False    # whether to correct the index day for reporting delay
 report_delay_manual: [0.1, 0.15, 0.2, 0.2, .05, .05, .05, .05, .05, .05, .01, .01, .01, .01, .01]
 pdate_upr: 1                # size of window for primary date (rash)

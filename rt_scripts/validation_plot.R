@@ -4,7 +4,7 @@ library(yaml)
 # Read in nowcasts
 nowcasts <- sort(list.files(
   "output",
-  pattern = "fitted", # manual, fitted, or empirical
+  pattern = "manual|fitted|empirical",
   full.names = TRUE
 ))
 latest <- nowcasts[length(nowcasts)]
@@ -16,13 +16,17 @@ for (i in seq_along(nowcasts)) {
   print(paste0("Processing nowcast: ", folder))
   config <- read_yaml(file.path(folder, "config.yaml"))
   vintage_date <- config$tx_date
+  fit_type <- config$reporting_delay_type
   nowcast <- read_rds(file.path(folder, "rt_fit_with_underreporting.rds"))
   linelist_used <- read.csv(file.path(folder, "rash_onset_counts.csv")) |>
     rename(confirm_temp = confirm) |>
     mutate(date = as.Date(date))
   vintage_results[[i]] <- summary(nowcast, output = "estimated_reported_cases") |> # nolint
     select(-type) |>
-    mutate(vintage_date = vintage_date) |>
+    mutate(
+      vintage_date = vintage_date,
+      fit_type = fit_type
+    ) |>
     left_join(linelist_used, by = "date")
 }
 
@@ -34,7 +38,7 @@ vintage_results_df <- bind_rows(vintage_results) |>
 vintage_results_df |>
   filter(
     vintage_date %in% as.Date(c(
-      "2025-04-01", "2025-04-16",
+      "2025-03-18", "2025-04-08", "2025-04-16",
       "2025-05-09", "2025-05-28", "2025-06-17"
     )),
     date < vintage_date
@@ -53,7 +57,7 @@ vintage_results_df |>
     fill = "#f78f47",
     linetype = 0, alpha = 0.2
   ) +
-  facet_wrap(vintage_date ~ ., scales = "free_y") +
+  facet_grid(vintage_date ~ fit_type, scales = "free_y") +
   labs(
     x = "Date",
     y = "Reported Cases",
@@ -71,7 +75,8 @@ vintage_results_df |>
 ggsave(
   file.path(
     "output",
+    "validation",
     "empirical_nowcast_vs_true_reported_cases.png"
   ),
-  width = 10, height = 6
+  width = 12, height = 12
 )
