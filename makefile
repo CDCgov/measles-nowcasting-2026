@@ -9,11 +9,11 @@ prepare_outdir:
 	cp input/config.yaml $(OUTDIR)/config.yaml
 
 run_scripts:
-	Rscript rt_scripts/01_clean_linelists.R
-	Rscript rt_scripts/02_*.R
-	Rscript rt_scripts/03_*.R
-	Rscript rt_scripts/04_*.R
-	Rscript rt_scripts/05_*.R
+	Rscript scripts/01_clean_linelists.R
+	Rscript scripts/02_*.R
+	Rscript scripts/03_*.R
+	Rscript scripts/04_*.R
+	Rscript scripts/05_*.R
 
 move_output:
 	mv output/*.csv $(OUTDIR) 2>/dev/null || true
