@@ -15,7 +15,12 @@ tx_dataset <- list.files(
   pattern = paste0("CFA_Report_TX_Rep_", tx_date),
   full.names = TRUE
 )
-if (length(tx_dataset) == 1) {
+nm_dataset <- list.files(
+  path = "input",
+  pattern = paste0("CFA_Report_NM_Rep_", nm_date),
+  full.names = TRUE
+)
+if (length(tx_dataset) > 0) {
   raw_tx <- read_xlsx(tx_dataset)
 } else {
   stop("No unique TX dataset found for the specified date.")
