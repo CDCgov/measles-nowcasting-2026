@@ -37,6 +37,13 @@ if (config$state == "TX") {
     pattern = paste0("CFA_Report_TX_Rep_", config$delay_dataset),
     full.names = TRUE
   )
+  recent_nm_raw <- list.files(
+    path = "input",
+    pattern = paste0("CFA_Report_NM_Rep_", config$delay_dataset),
+    full.names = TRUE
+  )
+  raw_tx <- read_xlsx(recent_tx_raw)
+  raw_nm <- read_xlsx(recent_nm_raw)
 
   if (length(recent_tx_raw) != 1) {
     stop("Expected 1 TX dataset, found ", length(recent_tx_raw))
@@ -440,6 +447,7 @@ if (config$reporting_delay_type == "fit") {
 
   # Tabulate with all possible delays
   tab <- table(factor(delays, levels = all_delays))
+  tab[1:14] <- pmax(tab[1:14], 1)
   pmf <- as.numeric(tab) / sum(tab)
 
   reporting_delay_empirical <- trunc_opts(dist = NonParametric(pmf))
