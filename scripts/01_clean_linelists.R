@@ -97,7 +97,9 @@ if (state == "NM") {
     raw_nm <- raw_nm |> rename(`Rash Onset Date` = `Rash Onset Date_d`)
   }
 
-  # Clean texas data
+  # Read and clean TX data
+  raw_tx <- read_xlsx(tx_dataset)
+
   if ("Date of Entry to CDC DB" %in% names(raw_tx)) {
     clean_tx <- raw_tx |>
       mutate(
@@ -114,6 +116,7 @@ if (state == "NM") {
       filter(rash_date >= start_date) |>
       mutate(state = "TX", confirm = 1)
   }
+
   raw_data <- clean_tx
 
   # clean NM data
