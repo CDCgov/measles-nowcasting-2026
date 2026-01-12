@@ -63,10 +63,14 @@ ncast2 <- nowcast(
 )
 
 if (save_nowcast) {
-  saveRDS(ncast1,
-          file.path(proj_folder, paste0("measles_nowcast_", date_1, ".rds")))
-  saveRDS(ncast2,
-          file.path(proj_folder, paste0("measles_nowcast_", date_2, ".rds")))
+  saveRDS(
+    ncast1,
+    file.path(proj_folder, paste0("measles_nowcast_", date_1, ".rds"))
+  )
+  saveRDS(
+    ncast2,
+    file.path(proj_folder, paste0("measles_nowcast_", date_2, ".rds"))
+  )
 }
 
 # Create cumulative nowcast summaries for both vintages -----------------------
@@ -102,14 +106,17 @@ obs <- ll2 |>
   mutate(cases = cumsum(cases))
 
 # Plot the cumulative nowcast results along with observed data ----------------
-cols <- c("#185584", "#f78f47") #"#068482", CFA blue, orange, green
+cols <- c("#185584", "#f78f47") # "#068482", CFA blue, orange, green
 
 cuml |>
   ggplot(aes(x = onset_day, col = `Vintage Date`)) +
-  geom_line(data = obs, aes(x = onset_day, y = cases),
-            col = "#4a4646", size = 1) +
+  geom_line(
+    data = obs, aes(x = onset_day, y = cases),
+    col = "#4a4646", size = 1
+  ) +
   geom_ribbon(aes(ymin = low, ymax = high, fill = `Vintage Date`),
-              linetype = 0, alpha = 0.2) +
+    linetype = 0, alpha = 0.2
+  ) +
   geom_line(aes(y = mean, col = `Vintage Date`), size = 1) +
   labs(y = "Cumulative Reported Cases", x = "Rash Onset Date") +
   theme_minimal() +
@@ -125,4 +132,5 @@ cuml |>
   )
 
 ggsave(file.path(proj_folder, paste0("measles_nowcast_", date_2, ".png")),
-       width = 8, height = 5)
+  width = 8, height = 5
+)
