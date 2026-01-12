@@ -112,12 +112,12 @@ cuml |>
   ggplot(aes(x = onset_day, col = `Vintage Date`)) +
   geom_line(
     data = obs, aes(x = onset_day, y = cases),
-    col = "#4a4646", size = 1
+    col = "#4a4646", linewidth = 1
   ) +
   geom_ribbon(aes(ymin = low, ymax = high, fill = `Vintage Date`),
     linetype = 0, alpha = 0.2
   ) +
-  geom_line(aes(y = mean, col = `Vintage Date`), size = 1) +
+  geom_line(aes(y = mean, col = `Vintage Date`), linewidth = 1) +
   labs(y = "Cumulative Reported Cases", x = "Rash Onset Date") +
   theme_minimal() +
   scale_color_manual(values = cols) +
