@@ -1,10 +1,12 @@
 library(tidyverse)
 
+out_dir <- Sys.getenv("OUTDIR", unset = "test")
+
 fit <- read_rds(
-  file.path("output", "rt_fit_no_underreporting.rds")
+  file.path(out_dir, "rt_fit_no_underreporting.rds")
 )
 fit_underreporting <- read_rds(
-  file.path("output", "rt_fit_with_underreporting.rds")
+  file.path(out_dir, "rt_fit_with_underreporting.rds")
 )
 
 fit <- tibble(summary(fit)) |> mutate(
@@ -22,5 +24,5 @@ out <- bind_rows(fit, fit_underreporting) |> pivot_wider(
 
 write_csv(
   out,
-  file.path("output", "rt_summary.csv")
+  file.path(out_dir, "rt_summary.csv")
 )

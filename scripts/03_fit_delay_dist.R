@@ -7,162 +7,281 @@ library(EpiNow2)
 library(yaml)
 library(readxl)
 
-##### Load recent linelist to filter from #####
-config <- read_yaml(file.path("input", "config.yaml"))
+# ============================================================================
+# CONFIGURATION AND VALIDATION
+# ============================================================================
+out_dir <- Sys.getenv("OUTDIR", unset = "test")
+config <- read_yaml(file.path(out_dir, "config.yaml"))
 
+# Validate inputs
 if (!config$reporting_delay_type %in% c("fit", "data", "manual")) {
-  stop("config$reporting_delay_type must be one of 'fit', 'data', or 'manual'")
+  stop("config$reporting_delay_type must be 'fit', 'data', or 'manual'")
 }
 
-recent_tx_raw <- list.files(
-  path = "input",
-  pattern = paste0("CFA_Report_TX_Rep_", config$delay_dataset),
-  full.names = TRUE
-)
-recent_nm_raw <- list.files(
-  path = "input",
-  pattern = paste0("CFA_Report_NM_Rep_", config$delay_dataset),
-  full.names = TRUE
-)
-raw_tx <- read_xlsx(recent_tx_raw)
-raw_nm <- read_xlsx(recent_nm_raw)
+if (!config$state %in% c("TX", "NM", "SC")) {
+  stop("State must be: TX, NM, or SC. Current state: ", config$state)
+}
 
-clean_tx <- raw_tx |>
-  mutate(
-    rash_date = as.Date(`Rash Onset Date`),
-    cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
-  ) |>
-  select(rash_date, cdc_entry_date) |>
-  filter(rash_date >= config$start_date) |>
-  mutate(state = "TX")
+# Initialize delay_data
+delay_data <- NULL
 
-clean_nm <- raw_nm |>
-  mutate(
-    rash_date = as.Date(`Rash Onset Date`),
-    cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
-  ) |>
-  select(rash_date, cdc_entry_date) |>
-  filter(rash_date >= config$start_date) |>
-  mutate(state = "NM")
+# ============================================================================
+# TEXAS DATA PROCESSING
+# ============================================================================
+if (config$state == "TX") {
+  cat("Processing Texas delay data...\n")
 
-delay_data <- bind_rows(clean_nm, clean_tx) |>
-  mutate(delay = as.numeric(cdc_entry_date - rash_date)) |>
-  filter(
-    cdc_entry_date < config$tx_date,
-    cdc_entry_date >= config$start_date,
-    delay >= 0, !is.na(delay)
+  # Load TX data only
+  recent_tx_raw <- list.files(
+    path = "input",
+    pattern = paste0("CFA_Report_TX_Rep_", config$delay_dataset),
+    full.names = TRUE
   )
 
-#### Correcting index day for delays ####
-if (config$correct_index_day) {
-  delay_data <- delay_data |>
-    mutate(delay = ifelse(delay == 1, 2, delay)) |>
-    mutate(delay = delay - 1)
+  if (length(recent_tx_raw) != 1) {
+    stop("Expected 1 TX dataset, found ", length(recent_tx_raw))
+  }
+
+  raw_tx <- read_xlsx(recent_tx_raw)
+
+  clean_tx <- raw_tx |>
+    mutate(
+      rash_date = as.Date(`Rash Onset Date`),
+      cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
+    ) |>
+    select(rash_date, cdc_entry_date) |>
+    filter(rash_date >= config$start_date) |>
+    mutate(state = "TX")
+
+  delay_data <- clean_tx |>
+    mutate(delay = as.numeric(cdc_entry_date - rash_date)) |>
+    filter(
+      cdc_entry_date < config$tx_date,
+      cdc_entry_date >= config$start_date,
+      delay >= 0, !is.na(delay)
+    )
+
+  # Correcting index day for delays
+  if (config$correct_index_day) {
+    delay_data <- delay_data |>
+      mutate(delay = ifelse(delay == 1, 2, delay)) |>
+      mutate(delay = delay - 1)
+  }
+
+  cat("Processed", nrow(delay_data), "TX delay observations\n")
 }
 
-#### Plot delays ####
+# ============================================================================
+# NEW MEXICO DATA PROCESSING
+# ============================================================================
+if (config$state == "NM") {
+  cat("Processing New Mexico delay data...\n")
+
+  # Load NM data only
+  recent_nm_raw <- list.files(
+    path = "input",
+    pattern = paste0("CFA_Report_NM_Rep_", config$delay_dataset),
+    full.names = TRUE
+  )
+
+  if (length(recent_nm_raw) != 1) {
+    stop("Expected 1 NM dataset, found ", length(recent_nm_raw))
+  }
+
+  raw_nm <- read_xlsx(recent_nm_raw)
+
+  clean_nm <- raw_nm |>
+    mutate(
+      rash_date = as.Date(`Rash Onset Date`),
+      cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
+    ) |>
+    select(rash_date, cdc_entry_date) |>
+    filter(rash_date >= config$start_date) |>
+    mutate(state = "NM")
+
+  delay_data <- clean_nm |>
+    mutate(delay = as.numeric(cdc_entry_date - rash_date)) |>
+    filter(
+      cdc_entry_date < config$nm_date,
+      cdc_entry_date >= config$start_date,
+      delay >= 0, !is.na(delay)
+    )
+
+  # Correcting index day for delays
+  if (config$correct_index_day) {
+    delay_data <- delay_data |>
+      mutate(delay = ifelse(delay == 1, 2, delay)) |>
+      mutate(delay = delay - 1)
+  }
+
+  cat("Processed", nrow(delay_data), "NM delay observations\n")
+}
+
+# ============================================================================
+# SOUTH CAROLINA DATA PROCESSING
+# ============================================================================
+if (config$state == "SC") {
+  cat("Processing South Carolina delay data...\n")
+
+  # Load linelist from 01_clean_linelists.R
+  clean_sc <- read_csv(file.path(out_dir, "cleaned_linelists.csv"))
+
+  delay_data <- clean_sc |>
+    mutate(
+      cdc_entry_date = event_date,
+      delay_negs = as.numeric(cdc_entry_date - rash_date),
+      delay = ifelse(delay_negs < 0, NA, delay_negs)
+    ) |>
+    filter(!is.na(delay))
+
+  # Correcting index day for delays
+  if (config$correct_index_day) {
+    delay_data <- delay_data |>
+      mutate(delay = ifelse(delay == 0, 1, delay)) |>
+      mutate(delay = delay - 1)
+  }
+
+  cat("Processed", nrow(delay_data), "SC delay observations\n")
+}
+
+# ============================================================================
+# VALIDATION
+# ============================================================================
+if (is.null(delay_data) || nrow(delay_data) == 0) {
+  stop("No delay data was processed for state: ", config$state)
+}
+
+# ============================================================================
+# PLOTTING DELAY DISTRIBUTIONS
+# ============================================================================
+cat("Creating delay distribution plots...\n")
+
+# Basic delay histogram
 p1 <- delay_data |>
   ggplot(aes(x = delay)) +
   geom_histogram(binwidth = 1, fill = "blue", color = "black") +
   labs(
-    title = "Reporting delay, all data ",
-    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
+    title = paste("Reporting delay distribution -", config$state),
+    x = "Delay between rash onset and reporting",
+    y = "Frequency"
   ) +
   theme_minimal()
 
-p2 <- delay_data |>
-  filter(state == "NM") |>
-  ggplot(aes(x = delay)) +
-  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-  labs(
-    title = "Reporting delay, NM",
-    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-  ) +
-  theme_minimal()
-
-p3 <- delay_data |>
-  filter(state == "TX") |>
-  ggplot(aes(x = delay)) +
-  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-  labs(
-    title = "Reporting delay, TX ",
-    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-  ) +
-  theme_minimal()
-
-delay_hists <- gridExtra::grid.arrange(p1, p2, p3, ncol = 2)
-ggsave(file.path("output", "reporting_delay_histogram.png"),
-  plot = delay_hists, width = 7, height = 5
+ggsave(
+  file.path(
+    out_dir,
+    paste0("reporting_delay_", config$state, ".png")
+  ),
+  plot = p1, width = 7, height = 5
 )
 
-a <- delay_data |>
-  filter(cdc_entry_date < "2025-04-01") |>
-  ggplot(aes(x = delay)) +
-  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-  labs(
-    title = "DB entry before Apr 01, 2025 ",
-    x = "Delay between rash onset and CDC DB Entry", y = "Frequency"
-  ) +
-  theme_minimal()
+# Raw delays plot (for SC)
+if (config$state == "SC" && "delay_negs" %in% names(delay_data)) {
+  p2 <- delay_data |>
+    ggplot(aes(x = delay_negs)) +
+    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+    labs(
+      title = paste("Raw reporting delay -", config$state),
+      x = "Delay between rash onset and event",
+      y = "Frequency"
+    ) +
+    theme_minimal()
 
-b <- delay_data |>
-  filter(cdc_entry_date > "2025-04-01") |>
-  ggplot(aes(x = delay)) +
-  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-  labs(
-    title = "DB entry after Apr 01, 2025",
-    x = "Delay rash onset + DB Entry", y = "Frequency"
-  ) +
-  theme_minimal()
+  ggsave(
+    file.path(
+      out_dir,
+      paste0("reporting_delay_raw_", config$state, ".png")
+    ),
+    plot = p2, width = 7, height = 5
+  )
+}
 
-c <- delay_data |>
-  filter(rash_date < "2025-04-01") |>
-  ggplot(aes(x = delay)) +
-  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-  labs(
-    title = "Rash onset before Apr 01, 2025 ",
-    x = "Delay rash onset + DB Entry", y = "Frequency"
-  ) +
-  theme_minimal()
+# State-specific temporal analysis (for TX and NM)
+if (config$state %in% c("TX", "NM")) {
+  # Before/after April 1st analysis
+  a <- delay_data |>
+    filter(cdc_entry_date < "2025-04-01") |>
+    ggplot(aes(x = delay)) +
+    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+    labs(
+      title = paste("DB entry before Apr 01, 2025 -", config$state),
+      x = "Delay between rash onset and CDC DB Entry",
+      y = "Frequency"
+    ) +
+    theme_minimal()
 
-d <- delay_data |>
-  filter(rash_date > "2025-04-01") |>
-  ggplot(aes(x = delay)) +
-  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-  labs(
-    title = "Rash onset after Apr 01, 2025",
-    x = "Delay rash onset + DB Entry", y = "Frequency"
-  ) +
-  theme_minimal()
+  b <- delay_data |>
+    filter(cdc_entry_date >= "2025-04-01") |>
+    ggplot(aes(x = delay)) +
+    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+    labs(
+      title = paste("DB entry after Apr 01, 2025 -", config$state),
+      x = "Delay rash onset + DB Entry",
+      y = "Frequency"
+    ) +
+    theme_minimal()
 
-delay_time <- gridExtra::grid.arrange(a, b, c, d)
+  c <- delay_data |>
+    filter(rash_date < "2025-04-01") |>
+    ggplot(aes(x = delay)) +
+    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+    labs(
+      title = paste("Rash onset before Apr 01, 2025 -", config$state),
+      x = "Delay rash onset + DB Entry",
+      y = "Frequency"
+    ) +
+    theme_minimal()
 
-ggsave(file.path("output", "reporting_delay_temporal_histogram.png"),
-  plot = delay_time, width = 7, height = 5
+  d <- delay_data |>
+    filter(rash_date >= "2025-04-01") |>
+    ggplot(aes(x = delay)) +
+    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+    labs(
+      title = paste("Rash onset after Apr 01, 2025 -", config$state),
+      x = "Delay rash onset + DB Entry",
+      y = "Frequency"
+    ) +
+    theme_minimal()
+
+  delay_time <- gridExtra::grid.arrange(a, b, c, d)
+
+  ggsave(
+    file.path(
+      out_dir,
+      paste0("reporting_delay_temporal_", config$state, ".png")
+    ),
+    plot = delay_time, width = 10, height = 8
+  )
+}
+
+# ============================================================================
+# DELAY DISTRIBUTION FITTING
+# ============================================================================
+cat(
+  "Fitting delay distribution using method:",
+  config$reporting_delay_type, "\n"
 )
 
-#### set delay depending on config specifcation ####
 if (config$reporting_delay_type == "fit") {
-  message("Used reporting delay distribution fit with epidist")
-  ##### Epidist fitting #####
+  cat("Fitting parametric distribution with epidist...\n")
+
+  # Prepare data for epidist
   epidist_ll <- delay_data |>
-    filter(is.na(rash_date) == FALSE) |>
-    mutate(sdate_lwr = as.Date(cdc_entry_date)) |>
-    mutate(pdate_lwr = as.Date(rash_date)) |>
+    filter(!is.na(rash_date)) |>
     mutate(
-      sdate_upr = as.Date(cdc_entry_date) + config$sdate_upr
-    ) |>
-    mutate(
+      sdate_lwr = as.Date(cdc_entry_date),
+      pdate_lwr = as.Date(rash_date),
+      sdate_upr = as.Date(cdc_entry_date) + config$sdate_upr,
       pdate_upr = as.Date(rash_date) + config$pdate_upr
     ) |>
     as_epidist_linelist_data()
 
-  # truncation of recent data?
+  # Create models
   marginal <- as_epidist_marginal_model(epidist_ll, obs_time_threshold = 1)
   latent <- as_epidist_latent_model(epidist_ll)
   naive <- as_epidist_naive_model(epidist_ll)
 
-  # fit epidist
+  # Fit epidist model
   fit <- epidist(
     data = marginal,
     formula = mu ~ 1,
@@ -171,10 +290,15 @@ if (config$reporting_delay_type == "fit") {
     chains = 2,
     cores = config$cores,
     refresh = ifelse(interactive(), 250, 0),
-    seed = 1,
+    seed = config$seed,
   )
-  write_rds(fit, file.path("output", "epidist_fit.rds"))
 
+  write_rds(fit, file.path(
+    out_dir,
+    paste0("epidist_fit_", config$state, ".rds")
+  ))
+
+  # Helper functions
   add_marginal_dummy_vars <- function(data) {
     mutate(
       data,
@@ -184,19 +308,6 @@ if (config$reporting_delay_type == "fit") {
       swindow = NA
     )
   }
-
-  expectation_draws <- marginal |>
-    modelr::data_grid(NA) |>
-    add_marginal_dummy_vars() |>
-    tidybayes::add_epred_draws(fit, dpar = TRUE)
-
-  epred_base_figure <- expectation_draws |>
-    ggplot(aes(x = .epred)) +
-    stat_halfeye() +
-    labs(x = "", y = "", title = "Intercept-only") +
-    theme_minimal()
-
-  ggsave(file.path("output", "reporting_delay_range.png"), epred_base_figure)
 
   add_marginal_pmf_vars <- function(data) {
     mutate(
@@ -208,122 +319,84 @@ if (config$reporting_delay_type == "fit") {
     )
   }
 
+  # Create expectation plots
+  expectation_draws <- marginal |>
+    modelr::data_grid(NA) |>
+    add_marginal_dummy_vars() |>
+    tidybayes::add_epred_draws(fit, dpar = TRUE)
+
+  epred_figure <- expectation_draws |>
+    ggplot(aes(x = .epred)) +
+    stat_halfeye() +
+    labs(
+      x = "Delay (days)",
+      y = "Density",
+      title = paste("Fitted delay distribution -", config$state)
+    ) +
+    theme_minimal()
+
+  ggsave(
+    file.path(
+      out_dir,
+      paste0("reporting_delay_range_", config$state, ".png")
+    ),
+    epred_figure,
+    width = 7, height = 5
+  )
+
+  # Create PMF plots
   draws_pmf <- marginal |>
     add_marginal_pmf_vars() |>
     add_predicted_draws(fit, ndraws = 1000)
 
-  pmf_base_figure <- ggplot(draws_pmf, aes(x = .prediction)) +
+  pmf_figure <- ggplot(draws_pmf, aes(x = .prediction)) +
     geom_bar(aes(y = after_stat(count / sum(count)))) +
-    labs(x = "", y = "", title = "Intercept-only") +
+    labs(
+      x = "Delay (days)",
+      y = "Probability",
+      title = paste("Fitted delay PMF -", config$state)
+    ) +
     scale_x_continuous(limits = c(0, 60)) +
-    theme_minimal()
-
-  ggsave(file.path("output", "reporting_delay_pmf.png"), pmf_base_figure)
-
-  ##### Epidist fitting by state #####
-  fit_state <- epidist(
-    data = marginal,
-    formula = bf(mu ~ 1 + state, sigma ~ 1 + state),
-    family = lognormal(),
-    algorithm = "sampling",
-    chains = 2,
-    cores = config$cores,
-    refresh = ifelse(interactive(), 250, 0),
-    seed = config$seed,
-  )
-
-  write_rds(fit_state, file.path("output", "epidist_fit_state.rds"))
-
-  expectation_draws_state <- marginal |>
-    modelr::data_grid(state) |>
-    add_marginal_dummy_vars() |>
-    add_epred_draws(fit_state, dpar = TRUE)
-
-  epred_state_figure <- expectation_draws_state |>
-    ggplot(aes(x = .epred, y = state)) +
-    stat_halfeye() +
-    labs(x = "", y = "", title = "State-stratified") +
     theme_minimal()
 
   ggsave(
-    file.path("output", "reporting_delay_range_state.png"),
-    epred_state_figure
+    file.path(
+      out_dir,
+      paste0("reporting_delay_pmf_", config$state, ".png")
+    ),
+    pmf_figure,
+    width = 7, height = 5
   )
 
-  draws_state_pmf <- marginal |>
-    modelr::data_grid(state) |>
-    add_marginal_pmf_vars() |>
-    add_predicted_draws(fit_state, ndraws = 1000)
+  # Extract parameters and save delay distribution
+  delays <- delay_data$delay[!is.na(delay_data$delay)]
 
-  pmf_state_figure <- draws_state_pmf |>
-    ggplot(aes(x = .prediction)) +
-    geom_bar(aes(y = after_stat(
-      count / ave(count, PANEL, FUN = sum)
-    ))) +
-    labs(x = "", y = "", title = "state-stratified") +
-    facet_grid(. ~ state) +
-    scale_x_continuous(limits = c(0, 60)) +
-    theme_minimal()
-
-  ggsave(file.path("output", "reporting_delay_pmf_state.png"), pmf_state_figure) # nolint
-
-  ##### Extracting onset to reporting delay distribution parameters - #####
-  # comparing distributions esimated using different methods
-  delays <- delay_data$delay[is.na(delay_data$delay) == FALSE]
-
-  # version 1: using inbuilt function to bootstrap estimate
+  # Bootstrapped fit
   out_b <- bootstrapped_dist_fit(delays,
     samples = 2000, bootstraps = 10,
     dist = "lognormal"
   )
 
-
-  # version 2: using inbuilt function to estimate
+  # Standard fit
   out <- dist_fit(
     values = delays,
     samples = 2000,
     dist = "lognormal"
   )
 
-  # using reporting delay from bootstrapped dist
-  reporting_delay_bdist_fit <- LogNormal(
-    meanlog = Normal(
-      out_b[[1]]$meanlog$parameters$mean,
-      out_b[[1]]$meanlog$parameters$sd
-    ),
-    sdlog = Normal(
-      out_b[[1]]$sdlog$parameters$mean,
-      out_b[[1]]$sdlog$parameters$sd
-    ),
-    max = 80
-  )
-
-  # using reporting delay from dist_fit
-  reporting_delay_dist_fit <- LogNormal(
-    meanlog = Normal(
-      mean(out@sim$samples[[2]]$mu),
-      sd(out@sim$samples[[2]]$mu)
-    ),
-    sdlog = Normal(
-      mean(out@sim$samples[[2]]$sigma),
-      sd(out@sim$samples[[2]]$sigma)
-    ),
-    max = 80
-  )
-
-  # look at epidist parameters
+  # Get epidist parameters
   fit_sum <- summary(fit)$fixed
 
-  # epi dist posteriors of parameters
+  # Create delay distribution objects
   reporting_delay_epidist <- LogNormal(
     meanlog = Normal(fit_sum[1, 1], fit_sum[1, 2]),
     sdlog = Normal(fit_sum[2, 1], fit_sum[2, 2]),
     max = 80
   )
 
-
-  # save estimates to table
+  # Save parameter estimates
   reporting_delay_estimates <- tibble(
+    state = config$state,
     method = c("bootstrapped_dist_fit", "dist_fit", "epidist"),
     meanlog = c(
       out_b[[1]]$meanlog$parameters$mean,
@@ -343,44 +416,52 @@ if (config$reporting_delay_type == "fit") {
     sdlog_sd = c(
       out_b[[1]]$sdlog$parameters$sd,
       sd(out@sim$samples[[2]]$sigma),
-      fit_sum[2, 2] # need to figure out the negative val
+      fit_sum[2, 2]
     )
   )
+
   write_csv(
     reporting_delay_estimates,
-    file.path("output", "reporting_delay_estimates.csv")
+    file.path(
+      out_dir,
+      paste0("reporting_delay_estimates_", config$state, ".csv")
+    )
   )
 
-  # incubation + reporting delay = combined delay
-  incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
   write_rds(
-    reporting_delay_dist_fit,
-    file.path("output", "reporting_delay_epidist.rds")
+    reporting_delay_epidist,
+    file.path(out_dir, paste0("reporting_delay_", config$state, ".rds"))
   )
 } else if (config$reporting_delay_type == "data") {
-  message("Used empirical reporting delay distribution")
+  cat("Using empirical delay distribution...\n")
 
-  delays <- delay_data$delay
+  delays <- delay_data$delay[!is.na(delay_data$delay)]
   all_delays <- 1:60
 
   # Tabulate with all possible delays
   tab <- table(factor(delays, levels = all_delays))
   pmf <- as.numeric(tab) / sum(tab)
 
-  reporting_delay_dist_empirical <- trunc_opts(dist = NonParametric(pmf)) # nolint
+  reporting_delay_empirical <- trunc_opts(dist = NonParametric(pmf))
 
   write_rds(
-    reporting_delay_dist_empirical,
-    file.path("output", "reporting_delay_empirical.rds")
+    reporting_delay_empirical,
+    file.path(out_dir, paste0("reporting_delay.rds"))
   )
 } else if (config$reporting_delay_type == "manual") {
-  message("Used manually specified reporting delay distribution")
-  reporting_delay_dist_manual <- trunc_opts(dist = NonParametric(config$report_delay_manual)) # nolint
+  cat("Using manually specified delay distribution...\n")
+
+  reporting_delay_manual <- trunc_opts(
+    dist = NonParametric(config$report_delay_manual)
+  )
 
   write_rds(
-    reporting_delay_dist_manual,
-    file.path("output", "reporting_delay_manual.rds")
+    reporting_delay_manual,
+    file.path(out_dir, paste0("reporting_delay_", config$state, ".rds"))
   )
-} else {
-  stop("config$reporting_delay_type must be one of 'fit', 'data', or 'manual'")
 }
+
+cat(
+  "Delay distribution analysis completed for",
+  config$state, "\n"
+)

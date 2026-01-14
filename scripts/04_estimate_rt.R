@@ -3,8 +3,9 @@ library(tidyverse)
 library(yaml)
 
 ##### read data and set priors #####
-data <- read_csv(file.path("output", "rash_onset_counts.csv"))
-config <- read_yaml(file.path("input", "config.yaml"))
+out_dir <- Sys.getenv("OUTDIR", unset = "test")
+config <- read_yaml(file.path(out_dir, "config.yaml"))
+data <- read_csv(file.path(out_dir, "rash_onset_counts.csv"))
 
 rt_prior_mean <- config$rt_prior_mean
 rt_prior_sd <- config$rt_prior_sd
@@ -14,17 +15,11 @@ obs_mean <- config$obs_mean
 obs_sd <- config$obs_sd
 
 # delay distributions
-gt <- read_rds(file.path("output", "generation_interval.rds"))
-incubation_period <- read_rds(file.path("output", "incubation_period.rds"))
+gt <- read_rds(file.path(out_dir, "generation_interval.rds"))
+incubation_period <- read_rds(file.path(out_dir, "incubation_period.rds"))
 
 # reporting / truncation based on setup
-if (config$reporting_delay_type == "data") {
-  trunc_delay <- read_rds(file.path("output", "reporting_delay_empirical.rds"))
-} else if (config$reporting_delay_type == "fit") {
-  trunc_delay <- read_rds(file.path("output", "reporting_delay_epidist.rds"))
-} else {
-  trunc_delay <- read_rds(file.path("output", "reporting_delay_manual.rds"))
-}
+trunc_delay <- read_rds(file.path(out_dir, "reporting_delay.rds"))
 
 epinow2_trunc <- trunc_opts(dist = trunc_delay)
 epinow2_gt <- generation_time_opts(gt)
@@ -38,6 +33,9 @@ fit <- epinow(
   rt = rt_opts(LogNormal(mean = rt_prior_mean, sd = rt_prior_sd)),
   forecast = forecast_opts(horizon = 14),
   gp = gp_opts(),
+  # # start with gp, then play with RW with higher prior on variance
+  # RW will take longer,
+  # katie suggests: gp_opts(LogNormal(mean = 7, sd = 7, max = 60)),
   obs = obs_opts(),
   truncation = epinow2_trunc,
   stan = stan_opts(
@@ -53,10 +51,10 @@ fit <- epinow(
 )
 write_rds(
   fit,
-  file.path("output", "rt_fit_no_underreporting.rds")
+  file.path(out_dir, "rt_fit_no_underreporting.rds")
 )
 
-png(file.path("output", "rt_no_underreporting.png"),
+png(file.path(out_dir, "rt_no_underreporting.png"),
   width = 800, height = 600
 )
 plot(fit)
@@ -68,7 +66,13 @@ fit_underreporting <- epinow(
   data,
   generation_time = epinow2_gt,
   delays = epinow2_delay,
-  rt = rt_opts(LogNormal(mean = config$rt_prior_mean, sd = config$rt_prior_sd)),
+  rt = rt_opts(
+    LogNormal(
+      mean = config$rt_prior_mean,
+      sd = config$rt_prior_sd
+    ),
+    future = "project"
+  ),
   forecast = forecast_opts(horizon = 14),
   gp = gp_opts(),
   obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
@@ -88,10 +92,10 @@ fit_underreporting <- epinow(
 
 write_rds(
   fit_underreporting,
-  file.path("output", "rt_fit_with_underreporting.rds")
+  file.path(out_dir, "rt_fit_with_underreporting.rds")
 )
 
-png(file.path("output", "rt_with_underreporting.png"),
+png(file.path(out_dir, "rt_with_underreporting.png"),
   width = 800, height = 600
 )
 plot(fit_underreporting)
