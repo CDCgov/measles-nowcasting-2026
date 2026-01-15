@@ -17,16 +17,36 @@ nowcasts <- sort(list.files(
   pattern = validation_set, # manual, fitted, or empirical
   full.names = TRUE
 ))
-latest <- nowcasts[length(nowcasts)]
-latest_linelist <- read_csv(file.path(latest, "rash_onset_counts.csv"))
 
-# Build vintage results dataframe
+# Based on vint being validated: Get latest folder of data
+latest_comparison <- file.path(
+  "output",
+  paste0("rt_analysis_", vint, "_", validation_set)
+)
+latest_linelist <- read_csv(
+  file.path(
+    latest_comparison,
+    "rash_onset_counts.csv"
+  )
+)
+
+# Loop over nowcast folders and extract results
 vintage_results <- list()
 for (i in seq_along(nowcasts)) {
+  # Each folder has the specified config with parameters
   folder <- nowcasts[i]
-  print(paste0("Processing nowcast: ", folder))
   config <- read_yaml(file.path(folder, "config.yaml"))
   vintage_date <- config$date
+
+  #  Exclude nowcasts and data later than validation date
+  #  Enables validating the pipeline for earlier dates
+  #   based on data from that timepoint
+  if (vintage_date > vint) {
+    print("skipping vintage later than validation date")
+    next
+  }
+
+  print(paste0("Processing nowcast: ", folder))
   nowcast <- read_rds(file.path(folder, "rt_fit_with_underreporting.rds"))
   linelist_used <- read.csv(file.path(folder, "rash_onset_counts.csv")) |>
     rename(confirm_temp = confirm) |>

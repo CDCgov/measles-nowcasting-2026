@@ -131,7 +131,28 @@ if (config$state == "SC") {
       cdc_entry_date = event_date,
       delay_negs = as.numeric(cdc_entry_date - rash_date),
       delay = ifelse(delay_negs < 0, NA, delay_negs)
-    ) |>
+    )
+
+  # Raw delays plot (for SC)
+  p2 <- delay_data |>
+    ggplot(aes(x = delay_negs)) +
+    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+    labs(
+      title = paste("Raw reporting delay -", config$state),
+      x = "Delay between rash onset and event",
+      y = "Frequency"
+    ) +
+    theme_minimal()
+
+  ggsave(
+    file.path(
+      out_dir,
+      paste0("reporting_delay_raw_", config$state, ".png")
+    ),
+    plot = p2, width = 7, height = 5
+  )
+
+  delay_data <- delay_data |>
     filter(!is.na(delay))
 
   # Correcting index day for delays
@@ -174,27 +195,6 @@ ggsave(
   ),
   plot = p1, width = 7, height = 5
 )
-
-# Raw delays plot (for SC)
-if (config$state == "SC" && "delay_negs" %in% names(delay_data)) {
-  p2 <- delay_data |>
-    ggplot(aes(x = delay_negs)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = paste("Raw reporting delay -", config$state),
-      x = "Delay between rash onset and event",
-      y = "Frequency"
-    ) +
-    theme_minimal()
-
-  ggsave(
-    file.path(
-      out_dir,
-      paste0("reporting_delay_raw_", config$state, ".png")
-    ),
-    plot = p2, width = 7, height = 5
-  )
-}
 
 # State-specific temporal analysis (for TX and NM)
 if (config$state %in% c("TX", "NM")) {

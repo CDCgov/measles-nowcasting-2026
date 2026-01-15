@@ -3,7 +3,7 @@ DELAY_TYPE := $(shell Rscript -e "cfg <- yaml::read_yaml('input/config.yaml'); c
 STATE:= $(shell Rscript -e "cfg <- yaml::read_yaml('input/config.yaml'); cat(cfg$$"state")")
 OUTDIR := output/rt_analysis_$(DATE)_$(DELAY_TYPE)_$(STATE)
 
-all: prepare_outdir run_scripts run_state_scripts move_output
+all: prepare_outdir run_scripts run_state_scripts
 
 prepare_outdir:
 	mkdir -p $(OUTDIR)
@@ -25,10 +25,4 @@ else
     @echo "Skipping state-specific scripts for $(STATE)"
 endif
 
-move_output:
-	mv output/*.csv $(OUTDIR) 2>/dev/null || true
-	mv output/*.rds $(OUTDIR) 2>/dev/null || true
-	mv output/*.png $(OUTDIR) 2>/dev/null || true
-	mv output/*.txt $(OUTDIR) 2>/dev/null || true
-
-.PHONY: all prepare_outdir run_scripts run_state_scripts move_output
+.PHONY: all prepare_outdir run_scripts run_state_scripts
