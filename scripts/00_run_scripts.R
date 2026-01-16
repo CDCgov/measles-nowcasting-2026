@@ -20,12 +20,14 @@ DATE <- config$date
 DELAY_TYPE <- config$reporting_delay_type
 STATE <- config$state
 OUTDIR <- paste0("output/rt_analysis_", DATE, "_", DELAY_TYPE, "_", STATE)
+RUN_ALT_NOWCAST <- config$run_alt_nowcast
 
 cat("Configuration:\n")
 cat("  DATE:", DATE, "\n")
 cat("  DELAY_TYPE:", DELAY_TYPE, "\n")
 cat("  STATE:", STATE, "\n")
 cat("  OUTDIR:", OUTDIR, "\n\n")
+cat("  RUN_ALT_NOWCAST:", RUN_ALT_NOWCAST, "\n\n")
 
 # ============================================================================
 # PREPARE OUTPUT DIRECTORY
@@ -119,6 +121,35 @@ if (STATE == "SC") {
   # Add NM-specific scripts here when available
 } else {
   cat("  No state-specific scripts for", STATE, "\n")
+}
+
+# ============================================================================
+# RUN ALTERNATE NOWCAST (disease-agnostic method, OPTIONAL)
+# ============================================================================
+if (RUN_ALT_NOWCAST) {
+  cat("Running alternate nowcast script...\n")
+  alt_scripts <- c(
+    "07_alternate_nowcast.R",
+    "08_alternate_validation.R"
+  )
+  for (i in alt_scripts) {
+    script_path <- file.path("scripts", i)
+
+    if (file.exists(script_path)) {
+      cat("  Running:", i, "\n")
+      tryCatch(
+        {
+          source(script_path)
+        },
+        error = function(e) {
+          cat("  ERROR in", i, ":", e$message, "\n")
+          cat("  Continuing with pipeline...\n")
+        }
+      )
+    } else {
+      cat("  WARNING: Alternate nowcast script not found:", i, "\n")
+    }
+  }
 }
 
 # ============================================================================

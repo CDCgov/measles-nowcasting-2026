@@ -1,0 +1,90 @@
+---
+title: "South Carolina Measles Nowcasting Report Supplement"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE, warning = FALSE, message = FALSE,
+  fig.width = 10, fig.height = 6
+)
+
+# Load required libraries
+library(yaml)
+
+# ============================================================================
+# SETUP AND CONFIGURATION
+# ============================================================================
+
+# Read configuration
+config <- read_yaml(file.path("input", "config.yaml"))
+out_dir <- Sys.getenv("OUTDIR", unset = "test")
+vint <- config$date
+
+# Check if folder exists
+if (!dir.exists(out_dir)) {
+  stop("Output folder not found: ", output_folder)
+}
+```
+
+
+# Alternate Nowcast Results
+
+```{r load-alt-nowcast, eval = config$run_alternate_nowcast}
+# Load alternate nowcast results if applicable
+alt_ncast_results <- readRDS(file.path(out_dir, "alt_nowcast.rds"))
+method <- alt_ncast_results$data$call_params$method
+cat("Alternate nowcast method used:", method, "\n")
+cat("If 'variational', this is a faster, approximate method used for testing.")
+```
+
+## Current Nowcast Plot
+```{r current-nowcast-plot, eval = config$run_alternate_nowcast}
+plot(alt_ncast_results)
+```
+
+## Cumulative Nowcast Comparison
+
+```{r cumulative-case-comparison, eval = config$run_alternate_nowcast}
+dat <- read.csv(file.path(out_dir, paste0("cuml_alt_nowcast_", vint, ".csv")))
+
+dat |>
+  ggplot(aes(date)) +
+  geom_ribbon(
+    aes(
+      ymin = cuml_low,
+      ymax = cuml_high,
+      fill = vintage_date
+    ),
+    linetype = 0, alpha = 0.5
+  ) +
+  geom_line(aes(y = cuml_mean, col = vintage_date)) +
+  geom_point(aes(y = cuml_confirm), color = "black", shape = 19, size = 1) +
+  scale_x_date(date_labels = "%m/%d", date_breaks = "2 weeks") +
+  labs(
+    x = "Date",
+    y = "Cumulative Reported Cases",
+    color = "Vintage Date",
+    fill = "Vintage Date"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    axis.title = element_text(size = 18),
+    axis.text = element_text(size = 14),
+    strip.text = element_text(size = 16),
+    plot.title = element_text(size = 20, face = "bold"),
+    plot.subtitle = element_text(size = 16)
+  )
+
+```
+
+
+
+**Report Generated**: `r Sys.time()`
+**Analysis Folder**: `r output_folder`

@@ -275,8 +275,8 @@ if (state == "SC") {
 
   clean_sc <- raw_sc |>
     mutate(
-      rash_date = as.Date(`Rash Onset Date`),
-      event_date = as.Date(`Event Date`)
+      rash_date = as.Date(`Rash Onset Date`, tryFormats = c("%m/%d/%Y")),
+      event_date = as.Date(`Event Date`, tryFormats = c("%m/%d/%Y"))
     ) |>
     select(rash_date, event_date) |>
     mutate(state = "SC", confirm = 1)
