@@ -6,6 +6,7 @@
 # Runs the complete analysis pipeline based on config.yaml settings
 
 library(yaml)
+library(here)
 
 # ============================================================================
 # SETUP AND CONFIGURATION
@@ -88,7 +89,8 @@ if (STATE == "SC") {
   cat("  Running South Carolina specific scripts...\n")
 
   sc_scripts <- c(
-    "epiestim_SC.R"
+    "epiestim_SC.R",
+    "render_sc_report.R" # Add this line
   )
 
   for (script in sc_scripts) {
@@ -108,25 +110,6 @@ if (STATE == "SC") {
     } else {
       cat("    WARNING: SC script not found:", script, "\n")
     }
-  }
-
-  # Render SC report if it exists
-  report_path <- file.path("scripts", "report_sc.Rmd")
-  if (file.exists(report_path)) {
-    cat("  Rendering SC report...\n")
-    tryCatch(
-      {
-        rmarkdown::render(
-          report_path,
-          output_dir = OUTDIR,
-          params = list(outdir = OUTDIR),
-          quiet = TRUE
-        )
-      },
-      error = function(e) {
-        cat("  ERROR rendering report:", e$message, "\n")
-      }
-    )
   }
 } else if (STATE == "TX") {
   cat("  Running Texas specific scripts...\n")
