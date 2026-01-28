@@ -1,7 +1,7 @@
 state: "SC"                 # state to model
-date: "2026-01-16"          # date of linelist
+date: "2026-01-27"          # date of linelist
 linelist_file_name: "SC measles LL_"
-delay_dataset: "2026-01-16" # dataset to use to filter delays from
+delay_dataset: "2026-01-27" # dataset to use to filter delays from
 start_date: "2025-09-01"    # start date of inclusion for modeling
 gt_mode: 11.7               # mode for gamma distribution of generation time
 gt_shape: 9.0               # shape for gamma distribution of generation time
@@ -19,5 +19,5 @@ rt_prior_sd: 0.75            # prior standard deviation for reproduction number
 obs_mean: 0.7               # prior mean for observation probability
 obs_sd: 0.25                # prior standard deviation for observation probability
 cores: 16                   # number of cores to use for parallel processing
-samples: 10000              # number of posterior samples
+samples: 5000              # number of posterior samples
 seed: 12345                 # random seed

@@ -47,7 +47,7 @@ for (i in seq_along(nowcasts)) {
   }
 
   print(paste0("Processing nowcast: ", folder))
-  nowcast <- read_rds(file.path(folder, "rt_fit_with_underreporting.rds"))
+  nowcast <- read_rds(file.path(folder, "rt_fit_rw.rds"))
   linelist_used <- read.csv(file.path(folder, "rash_onset_counts.csv")) |>
     rename(confirm_temp = confirm) |>
     mutate(date = as.Date(date))

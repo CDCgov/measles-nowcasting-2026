@@ -1,6 +1,7 @@
 library(EpiNow2)
 library(tidyverse)
 library(yaml)
+library(rstan)
 
 ##### read data and set priors #####
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
@@ -25,44 +26,23 @@ epinow2_trunc <- trunc_opts(dist = trunc_delay)
 epinow2_gt <- generation_time_opts(gt)
 epinow2_delay <- delay_opts(incubation_period)
 
-##### Estimate Rt (no underreporting) #####
-fit <- epinow(
-  data,
-  generation_time = epinow2_gt,
-  delays = epinow2_delay,
-  rt = rt_opts(LogNormal(mean = rt_prior_mean, sd = rt_prior_sd)),
-  forecast = forecast_opts(horizon = 14),
-  gp = gp_opts(),
-  # # start with gp, then play with RW with higher prior on variance
-  # RW will take longer,
-  # katie suggests: gp_opts(LogNormal(mean = 7, sd = 7, max = 60)),
-  obs = obs_opts(),
-  truncation = epinow2_trunc,
-  stan = stan_opts(
-    cores = config$cores,
-    chains = 4,
-    seed = config$seed,
-    control = list(
-      adapt_delta = 0.99,
-      max_treedepth = 12
-    )
-  ),
-  verbose = interactive()
-)
-write_rds(
-  fit,
-  file.path(out_dir, "rt_fit_no_underreporting.rds")
+
+#### Stan specifications ####
+stan_specs <- stan_opts(
+  warmup = 5000,
+  samples = config$samples,
+  cores = config$cores,
+  chains = 8,
+  backend = "cmdstanr",
+  seed = config$seed,
+  control = list(
+    adapt_delta = 0.99,
+    max_treedepth = 12
+  )
 )
 
-png(file.path(out_dir, "rt_no_underreporting.png"),
-  width = 800, height = 600
-)
-plot(fit)
-dev.off()
-
-
-##### Estimate Rt (with underreporting) #####
-fit_underreporting <- epinow(
+##### Estimate Rt (with GP) #####
+fit_gp <- epinow(
   data,
   generation_time = epinow2_gt,
   delays = epinow2_delay,
@@ -70,33 +50,61 @@ fit_underreporting <- epinow(
     LogNormal(
       mean = config$rt_prior_mean,
       sd = config$rt_prior_sd
-    ),
-    future = "project"
-  ),
-  forecast = forecast_opts(horizon = 14),
-  gp = gp_opts(),
-  obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
-  truncation = epinow2_trunc,
-  stan = stan_opts(
-    cores = config$cores,
-    samples = config$samples,
-    chains = 4,
-    seed = config$seed,
-    control = list(
-      adapt_delta = 0.99,
-      max_treedepth = 12
     )
   ),
+  forecast = forecast_opts(horizon = 14),
+  gp = gp_opts(
+    ls = LogNormal(
+      mean = 7,
+      sd = 7,
+      max = 60
+    )
+  ),
+  obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
+  truncation = epinow2_trunc,
+  stan = stan_specs,
   verbose = interactive()
 )
 
 write_rds(
-  fit_underreporting,
-  file.path(out_dir, "rt_fit_with_underreporting.rds")
+  fit_gp,
+  file.path(out_dir, "rt_fit_gp.rds")
 )
 
-png(file.path(out_dir, "rt_with_underreporting.png"),
+png(file.path(out_dir, "rt_fit_gp.png"),
   width = 800, height = 600
 )
-plot(fit_underreporting)
+plot(fit_gp)
+dev.off()
+
+
+##### Estimate Rt (with RW) #####
+fit_rw <- epinow(
+  data,
+  generation_time = epinow2_gt,
+  delays = epinow2_delay,
+  rt = rt_opts(
+    LogNormal(
+      mean = rt_prior_mean,
+      sd = rt_prior_sd,
+    ),
+    rw = 1
+  ),
+  forecast = forecast_opts(horizon = 14),
+  gp = NULL,
+  obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
+  truncation = epinow2_trunc,
+  stan = stan_specs,
+  verbose = interactive()
+)
+
+write_rds(
+  fit_rw,
+  file.path(out_dir, "rt_fit_rw.rds")
+)
+
+png(file.path(out_dir, "rt_fit_rw.png"),
+  width = 800, height = 600
+)
+plot(fit_rw)
 dev.off()

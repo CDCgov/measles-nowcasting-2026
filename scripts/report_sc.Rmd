@@ -51,7 +51,7 @@ if (file.exists(linelist_path)) {
 }
 
 # Load Rt estimation results
-model_fit_path <- file.path("rt_fit_with_underreporting.rds")
+model_fit_path <- file.path("rt_fit_rw.rds")
 if (file.exists(model_fit_path)) {
   model_fit <- readRDS(model_fit_path)
   cat("Loaded Rt estimation results\n")
@@ -66,24 +66,26 @@ if (file.exists(model_fit_path)) {
 
 ```{r case-timeline, fig.height=5}
 # Plot case timeline
-cleaned_linelist %>%
-  count(rash_date, name = "cases") %>%
+cleaned_linelist |>
+  count(rash_date, name = "cases") |>
   ggplot(aes(x = rash_date, y = cases)) +
-  geom_col(fill = "steelblue", alpha = 0.7) +
+  geom_col(fill = "black", alpha = 0.7) +
   geom_vline(
     xintercept = as.Date(analysis_date),
-    linetype = "dashed", color = "red", alpha = 0.7
+    linetype = "dashed", color = "maroon", alpha = 0.7
   ) +
   labs(
     title = "South Carolina Measles Cases by Rash Onset Date",
     subtitle = paste("Analysis as of", analysis_date),
     x = "Rash Onset Date",
-    y = "Number of Cases"
+    y = "Number of cases\n with rash onset date"
   ) +
   scale_x_date(date_labels = "%m/%d", date_breaks = "1 week") +
   scale_y_continuous(breaks = pretty_breaks()) +
   theme_minimal() +
   theme(
+    axis.title = element_text(size = 20, face = "bold"),
+    axis.text = element_text(size = 18),
     axis.text.x = element_text(angle = 45, hjust = 1),
     plot.title = element_text(size = 14, face = "bold")
   )
@@ -95,10 +97,6 @@ cleaned_linelist %>%
 ```{r rt-model_fit, fig.height=6}
 # Plot Rt estimates
 plot(model_fit) +
-  labs(
-    title = "Model fit - South Carolina",
-    subtitle = analysis_date,
-  ) +
   scale_x_date(date_labels = "%m/%d", date_breaks = "1 week") +
   theme_minimal() +
   theme(
@@ -146,57 +144,88 @@ plotting_cumulative <- vintage_results |>
 
 
 colors <- c(
-  "#068482",
-  "#185584",
-  "#f78f47",
-  "#882",
-  "#712177"
+  scales::hue_pal()(6),
+  "black"
 )
 
+linewidth <- 0.7
 
 # Step 4: Plot cumulative time series
 ggplot() +
-  geom_line(data = plotting_cumulative, aes(
-    x = date, y = cumulative_cases,
-    colour = as.factor(vintage_date),
-    linetype = "Reported"
-  ), size = 1) +
   geom_line(
     data = plotting_cumulative |>
       filter(vintage_date == "2025-12-19" &
         date <= "2025-12-19" &
-        date > ("2025-12-11")),
-    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted"),
-    size = 1, color = "#068482"
+        date > ("2025-12-12")),
+    aes(
+      x = date,
+      y = cumulative_nowcast_mean,
+      linetype = "Nowcasted",
+      linewidth = "Nowcasted"
+    ), color = colors[1]
   ) +
   geom_line(
     data = plotting_cumulative |>
       filter(vintage_date == "2025-12-23" &
         date <= "2025-12-23" &
         date > "2025-12-16"),
-    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted"),
-    size = 1, color = "#185584"
+    aes(
+      x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted",
+      linewidth = "Nowcasted"
+    ), color = colors[2]
   ) +
   geom_line(
     data = plotting_cumulative |>
       filter(vintage_date == "2026-01-06" &
         date <= "2026-01-06" &
         date > ("2025-12-30")),
-    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted"),
-    size = 1, color = "#f78f47"
+    aes(
+      x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted",
+      linewidth = "Nowcasted"
+    ),
+    color = colors[3]
   ) +
   geom_line(
     data = plotting_cumulative |>
       filter(vintage_date == "2026-01-13" &
         date <= "2026-01-13" &
         date > ("2026-01-06")),
-    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted"),
-    size = 1, color = "#882"
+    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted", linewidth = "Nowcasted"),
+    color = colors[4]
   ) +
+  geom_line(
+    data = plotting_cumulative |>
+      filter(vintage_date == "2026-01-16" &
+        date <= "2026-01-16" &
+        date > ("2026-01-09")),
+    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted", linewidth = "Nowcasted"),
+    color = colors[5]
+  ) +
+  geom_line(
+    data = plotting_cumulative |>
+      filter(vintage_date == "2026-01-23" &
+        date <= "2026-01-23" &
+        date > ("2026-01-16")),
+    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted", linewidth = "Nowcasted"),
+    color = colors[6]
+  ) +
+  geom_line(
+    data = plotting_cumulative |>
+      filter(vintage_date == "2026-01-27" &
+        date <= "2026-01-27" &
+        date > ("2026-01-20")),
+    aes(x = date, y = cumulative_nowcast_mean, linetype = "Nowcasted", linewidth = "Nowcasted"),
+    color = colors[7]
+  ) +
+  geom_line(data = plotting_cumulative, aes(
+    x = date, y = cumulative_cases,
+    colour = as.factor(vintage_date),
+    linetype = "Reported",
+    linewidth = "Reported"
+  )) +
   labs(
-    title = "Cumulative Cases Over Time",
-    x = "Date",
-    y = "Cumulative Cases"
+    x = "Date of rash onset",
+    y = "Cumulative cases\n with rash onset date"
   ) +
   scale_color_manual(
     name = "Report date",
@@ -205,53 +234,100 @@ ggplot() +
       "2025-12-23" = colors[2],
       "2026-01-06" = colors[3],
       "2026-01-13" = colors[4],
-      "2026-01-16" = colors[5]
+      "2026-01-16" = colors[5],
+      "2026-01-23" = colors[6],
+      "2026-01-27" = colors[7]
     )
   ) +
   scale_linetype_manual(
     name = "",
     values = c("Reported" = "solid", "Nowcasted" = "dotted")
   ) +
-  xlim(as.Date("2025-11-01"), as.Date("2026-01-13")) +
-  theme_minimal(base_size = 16)
+  scale_linewidth_manual(
+    name = "",
+    values = c("Reported" = 0.5, "Nowcasted" = 1)
+  ) +
+  xlim(as.Date("2025-12-01"), NA) +
+  # scale_x_date(date_labels = "%m/%d", date_breaks = "2 week") +
+  theme_minimal() +
+  theme(
+    axis.title = element_text(size = 20, face = "bold"),
+    axis.text = element_text(size = 18),
+    strip.text = element_text(size = 20),
+    legend.text = element_text(size = 20),
+    legend.title = element_text(size = 20, face = "bold")
+  )
+
 
 # nolint end
 ```
 
 ```{r validation-table}
+missing_rash_cases <- data.frame(
+  "vintage_date" = unique(vintage_results$vintage_date),
+  "missing_rash_cases" = c(
+    0, # report 12/9
+    0, # report 12/23
+    0, # report 1/6
+    57, # report 1/13
+    62, # report 1/16
+    66, # report 1/23
+    65 # report 1/27
+  )
+)
+
 tbl_cumulative <- plotting_cumulative |>
-  filter(date == vintage_date) |>
-  mutate(cumulative_nowcast_mean = round(cumulative_nowcast_mean, 0)) |>
+  filter(date == vintage_date | date == (vintage_date + 7)) |>
+  mutate(
+    cumulative_nowcast_mean = round(cumulative_nowcast_mean, 0),
+    time_point = if_else(date == vintage_date, "vintage", "one_week_ahead")
+  ) |>
   select(
     vintage_date,
+    time_point,
     cumulative_cases,
     cumulative_nowcast_mean,
     cumulative_cases_latest
+  ) |>
+  left_join(
+    missing_rash_cases,
+    by = "vintage_date"
   )
 colnames(tbl_cumulative) <- c(
   "Line list date",
-  "Cumulative cases reported in line list",
+  "Date cutoff",
+  "Cum. cases with rash onset",
   "Nowcast mean",
   paste0(
-    "Cumulative cases reported as of ",
+    "Cum. cases with rash onset as of ",
     analysis_date
-  )
+  ),
+  "Missing rash onset"
 )
 
 kable(tbl_cumulative)
 ```
 ### Validation of daily incidence
 
-Here we are comparing the nowcast produced (grey dashed line) using the second most recent line list data (orange) against the most recent (theoretically close to complete) line list data (blue).
+Here we are comparing the nowcast produced (black dashed line) using the second most recent line list data (green) against the most recent (theoretically close to complete) line list data (blue).
 
 ```{r}
+plot_date <- as.Date(analysis_date) - 21 # start of x axis for plot
+prelim_vintage <- as.Date("2026-01-16") # compare old nowcast to new data
+
 old_data <- vintage_results |>
-  filter(vintage_date == "2026-01-13")
+  filter(vintage_date == prelim_vintage)
 new_data <- vintage_results |>
   filter(vintage_date == analysis_date)
 
-col1 <- "#20419a"
-col2 <- "#f78f47"
+# max date of non zero rash onset in old_data
+line_date <- old_data |>
+  filter(confirm_temp > 0) |>
+  summarize(max_date = max(date)) |>
+  pull(max_date)
+
+col1 <- colors[7]
+col2 <- colors[5]
 
 # plot validation
 p <- ggplot() +
@@ -261,94 +337,74 @@ p <- ggplot() +
       x = date,
       ymin = lower_90,
       ymax = upper_90,
-      fill = "90% credible interval of nowcast"
+      fill = "90% credible interval"
     ),
     linetype = 0,
-    alpha = 0.2
+    alpha = 0.15
   ) +
-  geom_point(
-    data = old_data,
-    aes(y = confirm_temp, x = date, color = "Preliminary data"),
-    size = 2,
-    alpha = 0.7
-  ) +
-  geom_point(
-    data = new_data,
-    aes(
-      y = confirm,
-      x = date,
-      shape = "Recent data",
-      color = "Recent data"
-    ),
-    size = 2,
-    alpha = 0.7
-  ) +
-  geom_smooth(
+  geom_line(
     data = old_data,
     aes(
       y = mean,
       x = date,
-      linetype = "Nowcasted cases by rash onset (mean)"
+      linetype = "Estimated cases (mean)"
     ),
-    se = FALSE,
-    color = "#808080"
+    color = col2, linewidth = 1.05
   ) +
-  geom_smooth(
+  geom_line(
     data = new_data,
-    aes(y = confirm, x = date, color = "Recent data"),
-    se = FALSE
+    aes(y = confirm, x = date, color = "January 27"),
   ) +
-  geom_smooth(
+  geom_line(
     data = old_data,
-    aes(y = confirm_temp, x = date, color = "Preliminary data"),
-    se = FALSE
+    aes(y = confirm_temp, x = date, color = "January 16"),
   ) +
-  geom_vline(xintercept = as.Date(analysis_date), linetype = "dashed") +
+  geom_vline(
+    xintercept = as.Date(line_date),
+    linetype = "dotted", color = "maroon"
+  ) +
   scale_color_manual(
     name = "Report data",
     values = c(
-      "Preliminary data" = col2,
-      "Recent data" = col1
+      "January 16" = col2,
+      "January 27" = col1
     )
-  ) +
-  scale_shape_manual(
-    name = "Report data", # Same name as color
-    values = c("Recent data" = 17)
   ) +
   scale_fill_manual(
     name = "",
     values = c(
-      "90% credible interval of nowcast" = "grey"
+      "90% credible interval" = col2
     )
   ) +
   scale_linetype_manual(
     name = "Nowcast",
     values = c(
-      "Nowcasted cases by rash onset (mean)" = "dashed"
+      "Estimated cases (mean)" = "dotted"
     )
   ) +
-  labs(x = "Date of rash onset", y = "Reported Cases", ) +
+  labs(x = "Date of rash onset", y = "Number of cases\n with rash onset", ) +
   theme_minimal() +
   theme(
-    axis.title = element_text(size = 18),
-    axis.text = element_text(size = 14),
-    strip.text = element_text(size = 16),
-    plot.title = element_text(size = 20, face = "bold"),
-    plot.subtitle = element_text(size = 16),
-    legend.text = element_text(size = 12),
+    axis.title = element_text(size = 20, face = "bold"),
+    axis.text = element_text(size = 18),
+    strip.text = element_text(size = 20),
+    legend.text = element_text(size = 20),
+    legend.title = element_text(size = 20, face = "bold")
   ) +
   guides(
-    color = guide_legend(order = 1, override.aes = list(shape = c(17, 16))),
+    color = guide_legend(order = 1),
     shape = "none",
     # Hide shape legend since it's handled by color
     fill = guide_legend(order = 2),
     linetype = guide_legend(order = 2) # Same order as fill to group them
   ) +
-  xlim(as.Date("2025-10-01"), as.Date("2026-01-16"))
+  xlim(plot_date, as.Date(line_date)) +
+  ylim(0, 100)
 
 
 p
 ```
+
 
 
 
@@ -405,37 +461,6 @@ cleaned_linelist |>
   ylab("Count") +
   labs(title = "Count of reports with rash onset missing by date of report") +
   theme_minimal(base_size = 14)
-
-
-cleaned_linelist |>
-  filter(event_date > "2025-10-01") |>
-  mutate(rash_missing = is.na(rash_date)) |>
-  ggplot() +
-  geom_bar(aes(x = event_date, fill = rash_missing), position = "fill") +
-  scale_fill_manual(
-    name = "Rash onset missing",
-    values = c(`FALSE` = col1, `TRUE` = col2),
-    labels = c(`FALSE` = "Present", `TRUE` = "Missing")
-  ) +
-  scale_y_continuous(labels = percent_format(accuracy = 1)) +
-  xlab("Event date") +
-  ylab("Percent of reports") +
-  labs(title = "Percent of reports with rash onset missing by date of report") +
-  theme_minimal(base_size = 14)
-
-
-cleaned_linelist |>
-  filter(event_date > "2025-10-01") |>
-  mutate(rash_missing = is.na(rash_date)) |>
-  group_by(event_date) |>
-  summarise(pct_missing = mean(rash_missing), .groups = "drop") |>
-  ggplot(aes(x = event_date, y = pct_missing)) +
-  geom_col(fill = col2) +
-  scale_y_continuous(labels = percent_format(accuracy = 1), limits = c(0, 1)) +
-  xlab("Event date") +
-  ylab("Percent missing") +
-  labs(title = "Percent of reports with rash onset missing by date of report") +
-  theme_minimal()
 ```
 
 ### Configuration

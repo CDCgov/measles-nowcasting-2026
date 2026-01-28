@@ -2,22 +2,22 @@ library(tidyverse)
 
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
 
-fit <- read_rds(
-  file.path(out_dir, "rt_fit_no_underreporting.rds")
+fit_rw <- read_rds(
+  file.path(out_dir, "rt_fit_rw.rds")
 )
-fit_underreporting <- read_rds(
-  file.path(out_dir, "rt_fit_with_underreporting.rds")
-)
-
-fit <- tibble(summary(fit)) |> mutate(
-  model = "no_underreporting"
+fit_gp <- read_rds(
+  file.path(out_dir, "rt_fit_gp.rds")
 )
 
-fit_underreporting <- tibble(summary(fit_underreporting)) |> mutate(
-  model = "underreporting"
+fit_rw <- tibble(summary(fit_rw)) |> mutate(
+  model = "rw"
 )
 
-out <- bind_rows(fit, fit_underreporting) |> pivot_wider(
+fit_gp <- tibble(summary(fit_gp)) |> mutate(
+  model = "gp"
+)
+
+out <- bind_rows(fit_rw, fit_gp) |> pivot_wider(
   names_from = model,
   values_from = estimate
 )
