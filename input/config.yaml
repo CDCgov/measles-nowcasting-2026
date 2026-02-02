@@ -1,7 +1,7 @@
 state: "SC"                 # state to model
-date: "2026-01-27"          # date of linelist
+date: "2026-01-30"          # date of linelist
 linelist_file_name: "SC measles LL_"
-delay_dataset: "2026-01-27" # dataset to use to filter delays from
+delay_dataset: "2026-01-30" # dataset to use to filter delays from
 start_date: "2025-09-01"    # start date of inclusion for modeling
 gt_mode: 11.7               # mode for gamma distribution of generation time
 gt_shape: 9.0               # shape for gamma distribution of generation time
