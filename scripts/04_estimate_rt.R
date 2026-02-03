@@ -52,7 +52,7 @@ fit_gp <- epinow(
       sd = config$rt_prior_sd
     )
   ),
-  forecast = forecast_opts(horizon = 0),
+  forecast = forecast_opts(horizon = 14),
   gp = gp_opts(
     ls = LogNormal(
       mean = 7,
@@ -90,7 +90,7 @@ fit_rw <- epinow(
     ),
     rw = 1
   ),
-  forecast = forecast_opts(horizon = 0),
+  forecast = forecast_opts(horizon = 14),
   gp = NULL,
   obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
   truncation = epinow2_trunc,
