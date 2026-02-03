@@ -110,8 +110,6 @@ We use the R package [EpiNow2](https://epiforecasts.io/EpiNow2/index.html) to es
 ### Model fit
 
 ```{r rt-model_fit, fig.height=10, fig.cap = "Estimated reported cases, infections, and time-varying effective reproduction number (Rt) for South Carolina measles outbreak. Green and orange show model estimates based on regions of the data that are more likely to be fully reported and partially reported, respectively."}
-
-
 reports <- plot(model_fit, type = "reports") +
   scale_x_date(
     date_labels = "%m/%d",
@@ -119,7 +117,7 @@ reports <- plot(model_fit, type = "reports") +
     limits = as.Date(c("2025-09-22", analysis_date))
   ) +
   ylab("Reported cases\n with rash onset") +
-  theme_minimal(base_size =22) +
+  theme_minimal(base_size = 22) +
   theme(
     text = element_text(size = 22),
     legend.position = "none",
@@ -140,7 +138,7 @@ infections <- plot(model_fit, type = "infections") +
     text = element_text(size = 22),
     legend.position = "none",
     axis.text.y = element_text(size = 20),
-    axis.text.x = element_text(angle = 45, hjust = 1, size =20),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 20),
     plot.title = element_text(size = 20, face = "bold"),
     plot.subtitle = element_text(size = 18)
   )
@@ -162,7 +160,10 @@ rt <- plot(model_fit, type = "R") +
   )
 
 ggpubr::ggarrange(reports, infections, rt, ncol = 1)
-ggsave(paste0("Rt_Inf_SC_", analysis_date,".png"), height = 10, width = 15, units = "in")
+ggsave(paste0(
+  "Rt_Inf_SC_", analysis_date,
+  ".png"
+), height = 10, width = 15, units = "in")
 
 fit_table <- model_fit$summary |>
   select("measure", "estimate") |>
