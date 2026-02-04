@@ -1,58 +1,67 @@
 ---
 title: "South Carolina Measles Nowcasting Report Supplement"
 output:
-  html_document:
-    toc: true
-    toc_float: true
-    theme: flatly
-    code_folding: hide
+  pdf_document:
+    latex_engine: xelatex
 ---
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(
-  echo = TRUE, warning = FALSE, message = FALSE,
+  echo = FALSE, warning = FALSE, message = FALSE,
   fig.width = 10, fig.height = 6
 )
 
 # Load required libraries
 library(yaml)
+library(ggplot2)
+library(diseasenowcasting)
 
 # ============================================================================
 # SETUP AND CONFIGURATION
 # ============================================================================
-
 # Read configuration
-config <- read_yaml(file.path("input", "config.yaml"))
-out_dir <- Sys.getenv("OUTDIR", unset = "test")
+config <- read_yaml("config.yaml")
 vint <- config$date
-
-# Check if folder exists
-if (!dir.exists(out_dir)) {
-  stop("Output folder not found: ", output_folder)
-}
 ```
 
 
-# Alternate Nowcast Results
+# Alternate Nowcast Results for Vintage Date `r vint`
 
-```{r load-alt-nowcast, eval = config$run_alternate_nowcast}
-# Load alternate nowcast results if applicable
-alt_ncast_results <- readRDS(file.path(out_dir, "alt_nowcast.rds"))
-method <- alt_ncast_results$data$call_params$method
-cat("Alternate nowcast method used:", method, "\n")
-cat("If 'variational', this is a faster, approximate method used for testing.")
+This report uses alternate nowcast results generated using the `diseasenowcasting` R package.
+
+The nowcast uses a disease-agnostic auto-regressive model to estimate the number of measles cases by date of symptom onset.
+
+The method handles accounting for reporting delays through internal analysis of data rather than relying
+on user-specifed delay distributions (as in the main nowcast). All reports with negative delays (i.e., reports made before symptom onset)
+are treated as having a zero-day delay.
+
+## Summary of Cumulative Nowcast Results
+```{r alt-nowcast-summary}
+dat <- read.csv(file.path(paste0("alt_vintage_results_", vint, ".csv")))
+dat <- dat |>
+  dplyr::mutate(
+    date = as.Date(date)
+  )
+
+dat |>
+  dplyr::slice_tail() |>
+  dplyr::select(vintage_date, cuml_confirm, cuml_mean, cuml_low, cuml_high) |>
+  dplyr::rename(
+    confirmed_cases = cuml_confirm,
+    nowcast_mean = cuml_mean,
+    nowcast_low = cuml_low,
+    nowcast_high = cuml_high
+  )
 ```
 
-## Current Nowcast Plot
-```{r current-nowcast-plot, eval = config$run_alternate_nowcast}
-plot(alt_ncast_results)
+## Nowcast Incidence Plot
+```{r current-nowcast-plot}
+alt_ncast_results <- readRDS(file.path("alt_nowcast.rds"))
+plot(alt_ncast_results, datesbrakes = "1 week")
 ```
 
-## Cumulative Nowcast Comparison
-
-```{r cumulative-case-comparison, eval = config$run_alternate_nowcast}
-dat <- read.csv(file.path(out_dir, paste0("cuml_alt_nowcast_", vint, ".csv")))
-
+## Cumulative Nowcast Comparison with Previous Vintages
+```{r cumulative-case-comparison}
 dat |>
   ggplot(aes(date)) +
   geom_ribbon(
@@ -64,13 +73,17 @@ dat |>
     linetype = 0, alpha = 0.5
   ) +
   geom_line(aes(y = cuml_mean, col = vintage_date)) +
-  geom_point(aes(y = cuml_confirm), color = "black", shape = 19, size = 1) +
+  geom_point(
+    data = dat[dat$vintage_date == vint, ],
+    aes(y = cuml_confirm, shape = vintage_date), size = 1
+  ) +
   scale_x_date(date_labels = "%m/%d", date_breaks = "2 weeks") +
   labs(
     x = "Date",
     y = "Cumulative Reported Cases",
-    color = "Vintage Date",
-    fill = "Vintage Date"
+    color = "Report Date",
+    fill = "Report Date",
+    shape = "Observed Cases"
   ) +
   theme_minimal() +
   theme(
@@ -81,10 +94,18 @@ dat |>
     plot.title = element_text(size = 20, face = "bold"),
     plot.subtitle = element_text(size = 16)
   )
-
 ```
 
 
+## Nowcast Run Method
+```{r load-alt-nowcast}
+# Load alternate nowcast results if applicable
+alt_ncast_results <- readRDS(file.path("alt_nowcast.rds"))
+method <- alt_ncast_results$data$call_parameters$method
+cat("Run method used:", method, "\n")
+cat("If 'variational', this is a faster, approximate method used for testing.")
+cat("For final analyses, 'sampling' method is recommended.\n")
+```
+
 
 **Report Generated**: `r Sys.time()`
-**Analysis Folder**: `r output_folder`

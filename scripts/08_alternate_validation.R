@@ -135,8 +135,8 @@ vintage_results_df |>
   labs(
     x = "Date",
     y = "Cumulative Reported Cases",
-    color = "Vintage Date",
-    fill = "Vintage Date"
+    color = "Report Date",
+    fill = "Report Date"
   ) +
   theme_minimal() +
   theme(

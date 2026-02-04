@@ -19,7 +19,43 @@ vint <- config$date
 mode <- config$alt_nowcast_mode
 
 # Load lineline data cleaned in 01_clean_linelists.R
-dat <- read.csv(file.path(out_dir, "cleaned_linelists.csv"))
+# If file doesn't exist, source 01_clean_linelists.R to create it
+ll_path <- file.path(out_dir, "cleaned_linelists.csv")
+if (!file.exists(ll_path)) {
+  source(file.path("scripts", "01_clean_linelists.R"))
+}
+
+if (file.exists(ll_path)) {
+  cat("Loading cleaned linelist data...\n")
+  tryCatch(
+    {
+      dat <- read.csv(file.path(out_dir, "cleaned_linelists.csv"))
+      cat("Cleaned linelist data loaded successfully from:", out_dir, "\n")
+    },
+    error = function(e) {
+      cat("ERROR loading cleaned linelist data:", e$message, "\n")
+      quit(status = 1)
+    }
+  )
+} else {
+  cat("Cleaned linelist data file not found:", ll_path, "\n")
+  cat("Running 01_clean_linelists.R to create it...\n")
+  source(file.path("scripts", "01_clean_linelists.R"))
+  # Try again
+  tryCatch(
+    {
+      dat <- read.csv(file.path(out_dir, "cleaned_linelists.csv"))
+      cat("Cleaned linelist data loaded successfully from:", out_dir, "\n")
+    },
+    error = function(e) {
+      cat(
+        "ERROR loading cleaned LL data after re-running cleaning script:",
+        e$message, "\n"
+      )
+      quit(status = 1)
+    }
+  )
+}
 
 # Prep Data
 ## Ensure no negative delays: assume if negative, delay = 0
@@ -36,12 +72,13 @@ dat <- dat |>
 
 # Run the nowcast models for measles data ---------------------------------
 
-ncast_method <- switch(
-  mode,
+ncast_method <- switch(mode,
   "testing" = "variational",
   "full" = "sampling",
   stop("Invalid alt_nowcast_mode in config.yaml")
 )
+
+cat("Beginning nowcast with method: ", ncast_method, "\n")
 
 ncast <- nowcast(dat,
   true_date = "rash_date",
