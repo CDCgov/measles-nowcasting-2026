@@ -1,0 +1,111 @@
+---
+title: "South Carolina Measles Nowcasting Report Supplement"
+output:
+  pdf_document:
+    latex_engine: xelatex
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, warning = FALSE, message = FALSE,
+  fig.width = 10, fig.height = 6
+)
+
+# Load required libraries
+library(yaml)
+library(ggplot2)
+library(diseasenowcasting)
+
+# ============================================================================
+# SETUP AND CONFIGURATION
+# ============================================================================
+# Read configuration
+config <- read_yaml("config.yaml")
+vint <- config$date
+```
+
+
+# Alternate Nowcast Results for Vintage Date `r vint`
+
+This report uses alternate nowcast results generated using the `diseasenowcasting` R package.
+
+The nowcast uses a disease-agnostic auto-regressive model to estimate the number of measles cases by date of symptom onset.
+
+The method handles accounting for reporting delays through internal analysis of data rather than relying
+on user-specifed delay distributions (as in the main nowcast). All reports with negative delays (i.e., reports made before symptom onset)
+are treated as having a zero-day delay.
+
+## Summary of Cumulative Nowcast Results
+```{r alt-nowcast-summary}
+dat <- read.csv(file.path(paste0("alt_vintage_results_", vint, ".csv")))
+dat <- dat |>
+  dplyr::mutate(
+    date = as.Date(date)
+  )
+
+dat |>
+  dplyr::slice_tail() |>
+  dplyr::select(vintage_date, cuml_confirm, cuml_mean, cuml_low, cuml_high) |>
+  dplyr::rename(
+    confirmed_cases = cuml_confirm,
+    nowcast_mean = cuml_mean,
+    nowcast_low = cuml_low,
+    nowcast_high = cuml_high
+  )
+```
+
+## Nowcast Incidence Plot
+```{r current-nowcast-plot}
+alt_ncast_results <- readRDS(file.path("alt_nowcast.rds"))
+plot(alt_ncast_results, datesbrakes = "1 week")
+```
+
+## Cumulative Nowcast Comparison with Previous Vintages
+```{r cumulative-case-comparison}
+dat |>
+  ggplot(aes(date)) +
+  geom_ribbon(
+    aes(
+      ymin = cuml_low,
+      ymax = cuml_high,
+      fill = vintage_date
+    ),
+    linetype = 0, alpha = 0.5
+  ) +
+  geom_line(aes(y = cuml_mean, col = vintage_date)) +
+  geom_point(
+    data = dat[dat$vintage_date == vint, ],
+    aes(y = cuml_confirm, shape = vintage_date), size = 1
+  ) +
+  scale_x_date(date_labels = "%m/%d", date_breaks = "2 weeks") +
+  labs(
+    x = "Date",
+    y = "Cumulative Reported Cases",
+    color = "Report Date",
+    fill = "Report Date",
+    shape = "Observed Cases"
+  ) +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    axis.title = element_text(size = 18),
+    axis.text = element_text(size = 14),
+    strip.text = element_text(size = 16),
+    plot.title = element_text(size = 20, face = "bold"),
+    plot.subtitle = element_text(size = 16)
+  )
+```
+
+
+## Nowcast Run Method
+```{r load-alt-nowcast}
+# Load alternate nowcast results if applicable
+alt_ncast_results <- readRDS(file.path("alt_nowcast.rds"))
+method <- alt_ncast_results$data$call_parameters$method
+cat("Run method used:", method, "\n")
+cat("If 'variational', this is a faster, approximate method used for testing.")
+cat("For final analyses, 'sampling' method is recommended.\n")
+```
+
+
+**Report Generated**: `r Sys.time()`

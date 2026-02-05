@@ -44,6 +44,12 @@ if (config$state == "TX") {
 
   raw_tx <- read_xlsx(recent_tx_raw)
 
+  if (length(recent_tx_raw) != 1) {
+    stop("Expected 1 TX dataset, found ", length(recent_tx_raw))
+  }
+
+  raw_tx <- read_xlsx(recent_tx_raw)
+
   clean_tx <- raw_tx |>
     mutate(
       rash_date = as.Date(`Rash Onset Date`),

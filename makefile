@@ -17,6 +17,10 @@ run_scripts:
 	OUTDIR=$(OUTDIR) Rscript scripts/05_*.R
 	OUTDIR=$(OUTDIR) Rscript scripts/06_*.R
 
+run_alt_nowcast:
+	@echo "Running alternative disease-agnostic nowcast..."
+	OUTDIR=$(OUTDIR) Rscript scripts/run_alt_nowcast_render_report.R
+
 run_state_scripts:
 ifeq ($(STATE),SC)
 	@echo "Running South Carolina specific script..."
@@ -27,5 +31,6 @@ ifeq ($(STATE),SC)
 else
     @echo "Skipping state-specific scripts for $(STATE)"
 endif
+
 
 .PHONY: all prepare_outdir run_scripts run_state_scripts

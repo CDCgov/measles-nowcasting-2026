@@ -97,21 +97,64 @@ if (state == "NM") {
     raw_nm <- raw_nm |> rename(`Rash Onset Date` = `Rash Onset Date_d`)
   }
 
-  if ("Date of Entry to CDC DB" %in% names(raw_nm)) {
-    clean_nm <- raw_nm |>
+  # Read and clean TX data
+  raw_tx <- read_xlsx(tx_dataset)
+
+  if ("Date of Entry to CDC DB" %in% names(raw_tx)) {
+    clean_tx <- raw_tx |>
       mutate(
         rash_date = as.Date(`Rash Onset Date`),
         cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
       ) |>
       select(rash_date, cdc_entry_date) |>
       filter(rash_date >= start_date) |>
-      mutate(state = "NM", confirm = 1)
+      mutate(state = "TX", confirm = 1)
   } else {
     clean_nm <- raw_nm |>
       mutate(rash_date = as.Date(`Rash Onset Date`)) |>
       select(rash_date) |>
       filter(rash_date >= start_date) |>
-      mutate(state = "NM", confirm = 1)
+      mutate(state = "TX", confirm = 1)
+  }
+
+  raw_data <- clean_tx
+
+  # clean NM data
+  if (as.Date(nm_date) >= as.Date("2025-04-08")) { # no data before 4/8
+    nm_dataset <- list.files(
+      path = "input",
+      pattern = paste0("CFA_Report_NM_Rep_", tx_date),
+      full.names = TRUE
+    )
+    if (length(nm_dataset) == 1) {
+      raw_nm <- read_xlsx(nm_dataset)
+    } else {
+      stop("No unique NM dataset found for the specified date.")
+    }
+    # Clean linelists and save
+    if ("Rash Onset Date_d" %in% names(raw_nm)) {
+      raw_nm <- raw_nm |> rename(`Rash Onset Date` = `Rash Onset Date_d`)
+    }
+
+    if ("Date of Entry to CDC DB" %in% names(raw_nm)) {
+      clean_nm <- raw_nm |>
+        mutate(
+          rash_date = as.Date(`Rash Onset Date`),
+          cdc_entry_date = as.Date(`Date of Entry to CDC DB`)
+        ) |>
+        select(rash_date, cdc_entry_date) |>
+        filter(rash_date >= start_date) |>
+        mutate(state = "NM", confirm = 1)
+    } else {
+      clean_nm <- raw_nm |>
+        mutate(
+          rash_date = as.Date(`Rash Onset Date`),
+        ) |>
+        select(rash_date) |>
+        filter(rash_date >= start_date) |>
+        mutate(state = "NM", confirm = 1)
+    }
+    raw_data <- bind_rows(clean_nm, clean_tx)
   }
 
   raw_data <- clean_nm
@@ -232,8 +275,8 @@ if (state == "SC") {
 
   clean_sc <- raw_sc |>
     mutate(
-      rash_date = as.Date(`Rash Onset Date`),
-      event_date = as.Date(`Event Date`)
+      rash_date = as.Date(`Rash Onset Date`, tryFormats = c("%m/%d/%Y")),
+      event_date = as.Date(`Event Date`, tryFormats = c("%m/%d/%Y"))
     ) |>
     select(rash_date, event_date) |>
     mutate(state = "SC", confirm = 1)
