@@ -26,7 +26,6 @@ cat("  DATE:", DATE, "\n")
 cat("  DELAY_TYPE:", DELAY_TYPE, "\n")
 cat("  STATE:", STATE, "\n")
 cat("  OUTDIR:", OUTDIR, "\n\n")
-cat("  RUN_ALT_NOWCAST:", RUN_ALT_NOWCAST, "\n\n")
 
 # ============================================================================
 # PREPARE OUTPUT DIRECTORY
