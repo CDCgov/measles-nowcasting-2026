@@ -47,7 +47,7 @@ output:
   color: #ffffff;
   font-weight: 600;
 }
- 
+
 ```
 
 ```{r setup, include=FALSE}
@@ -102,12 +102,12 @@ if (file.exists(model_fit_path)) {
   stop("Rt fit object not found in: ", model_fit_path)
 }
 
-R_data<-model_fit$estimates$summarised |>
-  filter(variable == "R")|>
+r_data <- model_fit$estimates$summarised |>
+  filter(variable == "R") |>
   select(median, upper_90, lower_90) |>
   filter(across(where(is.numeric), ~ !is.infinite(.)))
 
-#R_data[which.max(median),1]
+# r_data[which.max(median),1] #nolint
 ```
 
 Date of line list data: **`r analysis_date`**
@@ -117,7 +117,7 @@ Date of line list data: **`r analysis_date`**
 <p>Models suggest the outbreak in South Carolina is <strong>likely declining</strong> (R=0.45 (0.1-2)) and has dropped from the peak in late December(R=4.8 (2.7-8.8)). We expect there will be <strong>917 cases</strong> reported by Feb 3. Models do not yet account for cases with missing rash onset dates.</p>
 </div>
 
- 
+
 ## Measles cases by rash onset date
 
 ```{r case-timeline, fig.height=5, fig.cap = "Cases by rash onset date. Cases with missing rash onset are not included in this analysis."}
@@ -157,8 +157,7 @@ We use the R package [EpiNow2](https://epiforecasts.io/EpiNow2/index.html) to es
 ### Model fit
 
 ```{r rt-model_fit, fig.height=10, fig.cap = "Estimated reported cases, infections, and time-varying effective reproduction number (Rt) for South Carolina measles outbreak. Green and orange show model estimates based on regions of the data that are more likely to be fully reported and partially reported, respectively."}
-
-plot_date<-"2026-02-02"
+plot_date <- "2026-02-02"
 
 reports <- plot(model_fit, type = "reports") +
   scale_x_date(
@@ -416,7 +415,7 @@ missing_rash_cases <- data.frame(
     66, # report 1/23
     65, # report 1/27
     59, # report 1/30
-    39  # report 02/03
+    39 # report 02/03
   )
 )
 
