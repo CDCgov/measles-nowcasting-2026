@@ -271,12 +271,58 @@ fit_table <- model_fit$summary |>
 ### Cumulative cases
 
 Let's compare previous nowcasts to most recent linelists, first for cumulative cases:
+```{r}
+# Create start/end windows for each vintage 
+plotting_windows <- plotting_cumulative %>% mutate( vintage_date = as.Date(vintage_date), window_start = vintage_date - 7, window_end = vintage_date ) %>%
+  filter(date > window_start & date <= window_end)
+
+colors <- c(
+  scales::hue_pal()(length(vintages)-1),
+  "black"
+)
+
+names(colors)<- vintages
+
+ggplot() +
+  geom_line(
+    data = plotting_windows,
+    aes(
+      x = date,
+      y = cumulative_nowcast_mean,
+      color = as.factor(vintage_date),
+      group = vintage_date,
+      linetype = "Nowcasted",
+      linewidth = "Nowcasted"
+    )
+  ) + geom_line(
+    data = plotting_cumulative,
+    aes(
+      x = date,
+      y = cumulative_cases,
+      color = as.factor(vintage_date),
+      linetype = "Reported",
+      linewidth = "Reported"
+    )
+  ) + 
+  scale_color_manual( name = "Report date", values = colors ) +
+  labs(x = "Date of rash onset", y = "Cumulative cases\n with rash onset date", color = "Report date") + 
+  scale_linetype_manual(name = "", values = c("Reported" = "solid", "Nowcasted" = "dotted")) + scale_linewidth_manual(name = "",values = c("Reported" = 0.5, "Nowcasted" = 1)) + xlim(as.Date("2025-12-01"), NA) + 
+  theme_minimal() +
+  theme(
+    axis.title = element_text(size = 20, face = "bold"),
+    axis.text = element_text(size = 18),
+    strip.text = element_text(size = 20),
+    legend.text = element_text(size = 20),
+    legend.title = element_text(size = 20, face = "bold")
+  )
+```
 
 ```{r validation, fig.height=10, fig.cap = "Nowcasted cumulative cases compared with reported cases. Each color shows nowcast estimates from each line list. The dotted lines show nowcasted estimates while the solid lines are reported cases up to that line list date. The black line shows the most recent line list and nowcast estimates. If the nowcasts are close to the black line, the nowcast was able to adjust for reporting delays and detect outbreak trends. Note this analysis excludes cases with missing rash onset date."}
 # nolint start
 
 # currently hard-coded: on to-do list to make it based on a date variable
 vintages<- unique(vintage_results$vintage_date)
+
 
 colors <- c(
   scales::hue_pal()(length(vintages)-1),
