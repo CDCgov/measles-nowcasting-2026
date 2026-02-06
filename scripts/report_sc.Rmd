@@ -103,15 +103,6 @@ if (file.exists(model_fit_path)) {
 }
 
 
-setwd("C:/Users/as83/Documents/GitHub/measles-model-2025/output/rt_analysis_2026-02-03_data_SC")
-analysis_date<-"2026-02-03"
-# this calculates the peak estimated R value from the model 
-peak_R <- model_fit$estimates$summarised |>
-  filter(variable == "R") |>
-  select(median, upper_90, lower_90) |>
-  filter(across(where(is.numeric), ~ !is.infinite(.)))|>
-  filter(median == max(median))
-
 # read in the results for each line list vintage
 vintage_results <- read_csv(
   paste0("vintage_results_", analysis_date, ".csv"),
@@ -135,7 +126,7 @@ plotting_cumulative <- vintage_results |>
   )
 
 # extract missing rash
-latest_missing_rash<- read_csv("cleaned_linelists.csv") |>
+latest_missing_rash<- cleaned_linelist |>
                      summarize(missing_rash = sum(is.na(rash_date)))|>
                      as.numeric()
   
@@ -395,12 +386,16 @@ kable(tbl_cumulative)
 ```{r, fig.cap = "Validation of daily incidence nowcast (purple dotted line) using the January 16 line list (purple solid line) against the most recent line list (black line). The 90% credible  interval for reported cases are also shown.", fig.height=6}
 
 plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
-prelim_vintage <- as.Date(vintages[length(vintages)-2]) # compare old nowcast to new data
+prelim_vintage <- as.Date(vintages[length(vintages)-4]) # compare old nowcast to new data
 
 old_data <- vintage_results |>
   filter(vintage_date == prelim_vintage)
 new_data <- vintage_results |>
   filter(vintage_date == analysis_date)
+
+
+label_old <- format(prelim_vintage, "%B %d")
+label_new <- format(as.Date(analysis_date), "%B %d")
 
 # max date of non zero rash onset in old_data
 line_date <- old_data |>
@@ -408,8 +403,9 @@ line_date <- old_data |>
   summarize(max_date = max(date)) |>
   pull(max_date)
 
-col1 <- "#0d1a43"
+col1 <- "#0d1a43" 
 col2 <- "#059896"
+color_values <- setNames(c(col2, col1), c(label_old, label_new))
 
 # plot validation
 p <- ggplot() +
@@ -435,23 +431,17 @@ p <- ggplot() +
   ) +
   geom_line(
     data = new_data,
-    aes(y = confirm, x = date, color = "February 03"),
+    aes(y = confirm, x = date, color = label_new),
   ) +
   geom_line(
     data = old_data,
-    aes(y = confirm_temp, x = date, color = "January 23"),
+    aes(y = confirm_temp, x = date, color = label_old),
   ) +
   geom_vline(
     xintercept = as.Date(line_date),
     linetype = "dotted", color = "maroon"
   ) +
-  scale_color_manual(
-    name = "Report data",
-    values = c(
-      "January 23" = col2,
-      "February 03" = col1
-    )
-  ) +
+  scale_color_manual( name = "Report date", values = color_values )+
   scale_fill_manual(
     name = "",
     values = c(

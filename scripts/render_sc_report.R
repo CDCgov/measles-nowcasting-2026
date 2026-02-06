@@ -30,6 +30,7 @@ if (file.exists(report_path)) {
     {
       render(
         report_path,
+        output_file = paste0("report_sc_", config$date, ".html"),
         knit_root_dir = full_path,
         output_dir = full_path,
         quiet = TRUE
