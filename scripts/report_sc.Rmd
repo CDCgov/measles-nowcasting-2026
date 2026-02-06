@@ -120,7 +120,7 @@ plotting_cumulative <- vintage_results |>
       is.na(confirm_temp) & date <= vintage_date,
       0,
       confirm_temp
-    ), # nolint
+    ),
     confirm = ifelse(is.na(confirm) & date <= vintage_date, 0, confirm),
     cumulative_cases = cumsum(confirm_temp),
     cumulative_nowcast_mean = cumsum(mean),
