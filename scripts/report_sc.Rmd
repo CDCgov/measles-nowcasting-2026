@@ -102,20 +102,65 @@ if (file.exists(model_fit_path)) {
   stop("Rt fit object not found in: ", model_fit_path)
 }
 
-r_data <- model_fit$estimates$summarised |>
+
+setwd("C:/Users/as83/Documents/GitHub/measles-model-2025/output/rt_analysis_2026-02-03_data_SC")
+analysis_date<-"2026-02-03"
+# this calculates the peak estimated R value from the model 
+peak_R <- model_fit$estimates$summarised |>
   filter(variable == "R") |>
   select(median, upper_90, lower_90) |>
-  filter(across(where(is.numeric), ~ !is.infinite(.)))
+  filter(across(where(is.numeric), ~ !is.infinite(.)))|>
+  filter(median == max(median))
 
-# r_data[which.max(median),1] #nolint
+# read in the results for each line list vintage
+vintage_results <- read_csv(
+  paste0("vintage_results_", analysis_date, ".csv"),
+  col_types = cols(
+    date = col_date(format = "%Y-%m-%d"),
+    vintage_date = col_date(format = "%Y-%m-%d")
+  )
+)
+
+# make df for cumulative plots and tables
+plotting_cumulative <- vintage_results |>
+  group_by(vintage_date) |>
+  mutate(
+    confirm_temp = ifelse(is.na(confirm_temp) & date <= vintage_date, 0, confirm_temp),
+    confirm = ifelse(is.na(confirm) & date <= vintage_date, 0, confirm),
+    cumulative_cases = cumsum(confirm_temp),
+    cumulative_nowcast_mean = cumsum(mean),
+    cumulative_nowcast_median = cumsum(median),
+    cumulative_upper_90 = cumsum(upper_90),
+    cumulative_cases_latest = cumsum(confirm)
+  )
+
+# extract missing rash
+latest_missing_rash<- read_csv("cleaned_linelists.csv") |>
+                     summarize(missing_rash = sum(is.na(rash_date)))|>
+                     as.numeric()
+  
+
+
+# estimates cumulative cases for nowcast
+nowcast_cumulative_cases<-plotting_cumulative|>
+  filter(date == analysis_date
+         & vintage_date == analysis_date)|>
+   ungroup()|>
+  select(cumulative_nowcast_mean)|>
+  as.numeric()|>
+  round(0)
+  
+
+
 ```
 
 Date of line list data: **`r analysis_date`**
 
 <div class="outbreak-banner">
 <h3>📊 Outbreak Status Summary</h3>
-<p>Models suggest the outbreak in South Carolina is <strong>likely declining</strong> (R=0.45 (0.1-2)) and has dropped from the peak in late December(R=4.8 (2.7-8.8)). We expect there will be <strong>917 cases</strong> reported by Feb 3. Models do not yet account for cases with missing rash onset dates.</p>
+<p>Models suggest the outbreak in South Carolina is <strong> **`model_fit$summary$estimate[2]**  </strong> ( R= **`model_fit$summary$estimate[3]**) and has dropped from the peak in late December (R=4.8 (2.7-8.8)). The model estimates  **`model_fit$summary$estimate[3]** new infections per day.   When reporting is complete, we expect there will be **'nowcast_cumulative_cases** cumulative cases with rash onset dates through  **`analysis_date**. Models do not yet account for cases with missing rash onset dates.</p>
 </div>
+
 
 
 ## Measles cases by rash onset date
@@ -231,31 +276,10 @@ Let's compare previous nowcasts to most recent linelists, first for cumulative c
 # nolint start
 
 # currently hard-coded: on to-do list to make it based on a date variable
-vintage_results <- read_csv(
-  paste0("vintage_results_", analysis_date, ".csv"),
-  col_types = cols(
-    date = col_date(format = "%Y-%m-%d"),
-    vintage_date = col_date(format = "%Y-%m-%d")
-  )
-)
-
-plotting_cumulative <- vintage_results |>
-  group_by(vintage_date) |>
-  mutate(
-    confirm_temp = ifelse(is.na(confirm_temp) & date <= vintage_date, 0, confirm_temp),
-    confirm = ifelse(is.na(confirm) & date <= vintage_date, 0, confirm),
-    cumulative_cases = cumsum(confirm_temp),
-    cumulative_nowcast_mean = cumsum(mean),
-    cumulative_nowcast_median = cumsum(median),
-    cumulative_upper_90 = cumsum(upper_90),
-    cumulative_cases_latest = cumsum(confirm)
-  )
-
-
-
+vintages<- unique(vintage_results$vintage_date)
 
 colors <- c(
-  scales::hue_pal()(8),
+  scales::hue_pal()(length(vintages)-1),
   "black"
 )
 
@@ -265,9 +289,9 @@ linewidth <- 0.7
 ggplot() +
   geom_line(
     data = plotting_cumulative |>
-      filter(vintage_date == "2025-12-19" &
-        date <= "2025-12-19" &
-        date > ("2025-12-12")),
+      filter(vintage_date == vintages[1] &
+        date <= vintages[1] &
+        date > (as.Date(vintages[1])-7)),
     aes(
       x = date,
       y = cumulative_nowcast_mean,
@@ -394,6 +418,7 @@ ggplot() +
 Here we show a table comparing the nowcasted cumulative cases from each vintage to the reported cumulative cases from the most recent line list, along with the number of cases with missing rash onset date for each vintage. Note that we also show estimated cases one week ahead of each line list report date to assess how well the nowcast was able to predict future cases but these models are best used for nowcasting (current time point) rather than forecasting (future time points).
 
 ```{r validation-table}
+
 missing_rash_cases <- data.frame(
   vintage_date = as.Date(c(
     "2025-12-19",
@@ -404,7 +429,8 @@ missing_rash_cases <- data.frame(
     "2026-01-23",
     "2026-01-27",
     "2026-01-30",
-    "2026-02-03"
+    #"2026-02-03",
+    analysis_date
   )),
   missing_rash_cases = c(
     0, # report 12/19
@@ -415,7 +441,8 @@ missing_rash_cases <- data.frame(
     66, # report 1/23
     65, # report 1/27
     59, # report 1/30
-    39 # report 02/03
+    #39, # report 02/03
+    latest_missing_rash
   )
 )
 
@@ -448,7 +475,6 @@ colnames(tbl_cumulative) <- c(
   ),
   "Missing rash onset"
 )
-
 kable(tbl_cumulative)
 ```
 
@@ -456,8 +482,9 @@ kable(tbl_cumulative)
 
 
 ```{r, fig.cap = "Validation of daily incidence nowcast (purple dotted line) using the January 16 line list (purple solid line) against the most recent line list (black line). The 90% credible  interval for reported cases are also shown.", fig.height=6}
-plot_date <- as.Date("2026-01-07") # start of x axis for plot
-prelim_vintage <- as.Date("2026-01-23") # compare old nowcast to new data
+
+plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
+prelim_vintage <- as.Date(vintages[length(vintages)-2]) # compare old nowcast to new data
 
 old_data <- vintage_results |>
   filter(vintage_date == prelim_vintage)
