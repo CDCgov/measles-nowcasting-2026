@@ -1,6 +1,7 @@
 library(tidyverse)
 library(yaml)
-
+lintr::lint_dir()
+styler::style_dir()
 
 # Read in nowcasts for validation
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
@@ -10,6 +11,7 @@ fit_type <- config$reporting_delay_type
 state <- config$state
 vint <- config$date
 analysis_date <- config$date
+
 
 latest_missing_rash <- cleaned_linelists |>
   summarize(missing_rash = sum(is.na(rash_date))) |>
@@ -35,7 +37,7 @@ if (!exists("output/missing_rash_cases.csv")) {
       "2026-01-23",
       "2026-01-27",
       "2026-01-30",
-      "2026-02-03", 
+      "2026-02-03",
       "2026-02-06"
     )),
     missing_rash_cases = c(
@@ -48,7 +50,7 @@ if (!exists("output/missing_rash_cases.csv")) {
       65, # report 1/27
       59, # report 1/30
       39, # report 02/03
-      36  # report 02/06
+      36 # report 02/06
     )
   )
 
@@ -103,6 +105,7 @@ latest_linelist <- read_csv(
 
 # Loop over nowcast folders and extract results
 vintage_results <- list()
+missing_rash_results <- list() # Count of missing rash onsets for each vintage
 for (i in seq_along(nowcasts)) {
   # Each folder has the specified config with parameters
   folder <- nowcasts[i]
@@ -126,6 +129,20 @@ for (i in seq_along(nowcasts)) {
     select(-type) |>
     mutate(vintage_date = vintage_date) |>
     left_join(linelist_used, by = "date")
+
+  # Read cleaned linelist for this vintage and count missing rash onsets
+  cleaned_linelist_vintage <- read_csv(
+    file.path(folder, "cleaned_linelists.csv"),
+    show_col_types = FALSE
+  )
+  missing_rash_count <- cleaned_linelist_vintage |>
+    summarize(missing_rash = sum(is.na(rash_date))) |>
+    pull(missing_rash)
+
+  missing_rash_results[[i]] <- data.frame(
+    vintage_date = as.Date(vintage_date),
+    missing_rash_cases = missing_rash_count
+  )
 }
 
 # Bind and save vintage results
@@ -138,6 +155,18 @@ write.csv(
   file.path(
     out_dir,
     paste0("vintage_results_", vint, ".csv")
+  ),
+  row.names = FALSE
+)
+
+# Bind and save missing rash cases
+missing_rash_cases <- bind_rows(missing_rash_results)
+
+write.csv(
+  missing_rash_cases,
+  file.path(
+    out_dir,
+    "missing_rash_cases.csv"
   ),
   row.names = FALSE
 )
