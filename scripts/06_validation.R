@@ -11,14 +11,14 @@ state <- config$state
 vint <- config$date
 analysis_date <- config$date
 
-latest_missing_rash <- cleaned_linelist |>
+latest_missing_rash <- cleaned_linelists |>
   summarize(missing_rash = sum(is.na(rash_date))) |>
   as.numeric()
 
 # create missing rash cases dataset if not created, read in if created
 rash_file <- list.files(
   "output",
-  pattern = "missing_rash_cass.csv", # manual, fitted, or empirical
+  pattern = "missing_rash_cases.csv", # manual, fitted, or empirical
   full.names = TRUE
 )
 
@@ -34,7 +34,9 @@ if (!exists("output/missing_rash_cases.csv")) {
       "2026-01-16",
       "2026-01-23",
       "2026-01-27",
-      "2026-01-30"
+      "2026-01-30",
+      "2026-02-03", 
+      "2026-02-06"
     )),
     missing_rash_cases = c(
       0, # report 12/19
@@ -44,7 +46,9 @@ if (!exists("output/missing_rash_cases.csv")) {
       62, # report 1/16
       66, # report 1/23
       65, # report 1/27
-      59 # report 1/30
+      59, # report 1/30
+      39, # report 02/03
+      36  # report 02/06
     )
   )
 

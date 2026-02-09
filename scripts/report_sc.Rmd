@@ -155,7 +155,7 @@ Date of line list data: **`r analysis_date`**
       `r model_fit$summary$estimate[2]`
     </strong>
     (R=`r model_fit$summary$estimate[3]`) and has dropped from the peak in late December
-    (R=4.8 (2.7–8.8)). The model estimates `r model_fit$summary$estimate[3]` new infections per day.
+    (R=4.8 (2.7–8.8)). The model estimates `r model_fit$summary$estimate[1]` new infections per day.
     When reporting is complete, we expect there will be `r nowcast_cumulative_cases` cumulative cases
     with rash onset dates through `r analysis_date`. Models do not yet account for cases with missing rash onset dates.
   </p>
