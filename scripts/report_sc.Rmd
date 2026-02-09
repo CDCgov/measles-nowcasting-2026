@@ -496,7 +496,7 @@ delay_dat <- as.data.frame(cleaned_linelist) |>
   filter(is.na(delay) == FALSE)
 ```
 
-As of **`r analysis_date`**, a total of **`r round(neg_delay$total[1]/sum(neg_delay$total), 3)*100`** % of delays were negative. Amongst all delays, the mean delay was **`r  delay_dat |>summarize(round(mean(delay), 2))`** days. Amongst non-negative delays, the mean delay was **`r  delay_dat|> filter(delay > -1) |>summarize(round(mean(delay), 2)) `** days.
+As of **`r analysis_date`**, a total of **`r round(neg_delay$total[1]/sum(neg_delay$total), 3)*100`** % of delays were negative. Amongst all delays, the mean delay was **`r  delay_dat |>summarize(mean_delay=round(mean(delay), 2)) |> pull(mean_delay)`** days. Amongst non-negative delays, the mean delay was **`r  delay_dat|> filter(delay > -1) |>summarize(mean_delay=round(mean(delay), 2)) |> pull(mean_delay)`** days.
 
 ### Cases with missing rash onset date
 
@@ -514,13 +514,6 @@ cleaned_linelist |>
   labs(title = "Count of reports with rash onset missing by date of report") +
   theme_minimal(base_size = 14)
 ```
-
-```{r}
-### comparison of missing rash onsets over time by case id
-### distribution of cases by age
-### distribution of contact tracing by rash day
-```
-
 
 ## Configuration
 
