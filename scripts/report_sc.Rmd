@@ -372,7 +372,7 @@ kable(tbl_cumulative)
 ### Incident cases
 
 
-```{r, fig.cap = "Validation of daily incidence nowcast (purple dotted line) using the January 16 line list (purple solid line) against the most recent line list (black line). The 90% credible  interval for reported cases are also shown.", fig.height=6}
+```{r, fig.cap = "Validation of daily incidence nowcast (teal dotted line) using an older line list (teal solid line) against the most recent line list (black solid line). The 90% credible  interval for reported cases are also shown.", fig.height=6}
 plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
 prelim_vintage <- as.Date(vintages[length(vintages) - 4]) # nolint
 
