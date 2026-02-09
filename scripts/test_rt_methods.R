@@ -172,7 +172,6 @@ saveRDS(
 )
 
 
-
 ### adding in missing rash onsets ###
 library(readxl)
 library(tidyverse)
@@ -268,7 +267,6 @@ rt_comp <- rt_estimates |>
 ggsave(file.path("output", "SC_test", "rt_comp.png"),
   plot = rt_comp, width = 7, height = 5
 )
-
 
 
 ### plot comparing missing rash onset to not
