@@ -23,8 +23,6 @@ run_alt_nowcast:
 
 run_state_scripts:
 ifeq ($(STATE),SC)
-	@echo "Running South Carolina specific script..."
-	OUTDIR=$(OUTDIR) Rscript scripts/epiestim_SC.R
 	@echo "Rendering SC report..."
 	OUTDIR=$(OUTDIR) Rscript scripts/render_sc_report.R
 

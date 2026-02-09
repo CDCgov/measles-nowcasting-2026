@@ -89,7 +89,6 @@ if (STATE == "SC") {
   cat("  Running South Carolina specific scripts...\n")
 
   sc_scripts <- c(
-    "epiestim_SC.R",
     "render_sc_report.R" # Add this line
   )
 
