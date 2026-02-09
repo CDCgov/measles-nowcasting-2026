@@ -205,7 +205,8 @@ We use the R package [EpiNow2](https://epiforecasts.io/EpiNow2/index.html) to es
 # max date of rash onset in cleaned linelist
 plot_date <- cleaned_linelist |>
   summarize(max_date = max(rash_date, na.rm = TRUE)) |>
-  pull(max_date)
+  pull(max_date)|>
+  as.character()
 
 reports <- plot(model_fit, type = "reports") +
   scale_x_date(
