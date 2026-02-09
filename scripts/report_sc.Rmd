@@ -333,48 +333,9 @@ ggplot() +
 Here we show a table comparing the nowcasted cumulative cases from each vintage to the reported cumulative cases from the most recent line list, along with the number of cases with missing rash onset date for each vintage. Note that we also show estimated cases one week ahead of each line list report date to assess how well the nowcast was able to predict future cases but these models are best used for nowcasting (current time point) rather than forecasting (future time points).
 
 ```{r validation-table}
-#Run this to create missing rash dataframe
-# missing_rash_cases <- data.frame(
-#   vintage_date = as.Date(c(
-#     "2025-12-19",
-#     "2025-12-23",
-#     "2026-01-06",
-#     "2026-01-13",
-#     "2026-01-16",
-#     "2026-01-23",
-#     "2026-01-27",
-#     "2026-01-30"
-#   )),
-#   missing_rash_cases = c(
-#     0, # report 12/19
-#     0, # report 12/23
-#     0, # report 1/6
-#     57, # report 1/13
-#     62, # report 1/16
-#     66, # report 1/23
-#     65, # report 1/27
-#     59 # report 1/30
-#   )
-# )
-# 
-# write_csv(missing_rash_cases,file = file.path("missing_rash_cases.csv"))
-
-missing_rash_cases <- read_csv("missing_rash_cases.csv", col_types = cols(...1 = col_skip()))
-
-if (analysis_date %in% missing_rash_cases$vintage_date  == FALSE) {
-  updated_rash <-
-    data.frame(
-      vintage_date = analysis_date,
-      missing_rash_cases = latest_missing_rash,
-      stringsAsFactors = FALSE  # Prevent automatic factor conversion
-    )
-  
-  missing_rash_cases <- rbind(missing_rash_cases, updated_rash)
-  write.csv(missing_rash_cases, file = "missing_rash_cases.csv")
-  
-} else{
-}
-
+missing_rash_cases <- read_csv("missing_rash_cases.csv",
+  col_types = cols(...1 = col_skip())
+)
 
 # create table to plot cumulative cases
 tbl_cumulative <- plotting_cumulative |>
