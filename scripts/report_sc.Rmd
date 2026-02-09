@@ -339,7 +339,7 @@ ggplot() +
 Here we show a table comparing the nowcasted cumulative cases from each vintage to the reported cumulative cases from the most recent line list, along with the number of cases with missing rash onset date for each vintage. Note that we also show estimated cases one week ahead of each line list report date to assess how well the nowcast was able to predict future cases but these models are best used for nowcasting (current time point) rather than forecasting (future time points).
 
 ```{r validation-table}
-missing_rash_cases <- read_csv(file.path(out_dir, "missing_rash_cases.csv"))
+missing_rash_cases <- read_csv("missing_rash_cases.csv")
 
 # create table to plot cumulative cases
 tbl_cumulative <- plotting_cumulative |>
