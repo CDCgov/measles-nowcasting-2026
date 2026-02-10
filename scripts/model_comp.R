@@ -64,7 +64,8 @@ lim_x |>
     axis.text = element_text(size = 10),
     plot.title = element_text(size = 14, face = "bold"),
     strip.text = element_text(size = 12, face = "bold")
-)
+  )
+
 ggsave(
   here::here(
     "output",
@@ -80,12 +81,26 @@ lim_x |>
   mutate(diff = mean - confirm) |>
   ggplot(aes(x = date, y = diff, color = type, fill = type)) +
   geom_col() +
-  facet_wrap(~vintage_date + type, scales = "free_x") +
+  facet_wrap(~vintage_date + type, scales = "free_x", ncol = 4) +
   theme_minimal() +
+  labs(
+    x = "",
+    y = "Difference in Mean Case Count (Nowcast - Confirmed)",
+  ) +
   theme(
-    legend.position = "bottom",
-    axis.title = element_text(size = 14, face = "bold"),
+    legend.position = "none",
+    axis.title = element_text(size = 10, face = "bold"),
     axis.text = element_text(size = 10),
     plot.title = element_text(size = 14, face = "bold"),
-    strip.text = element_text(size = 12, face = "bold")
-  ) +
+    strip.text = element_text(size = 8, face = "bold")
+  )
+
+ggsave(
+  here::here(
+    "output",
+    paste0("rt_analysis_", vint, "_data_SC"),
+    paste0("model_comparison_diff_", vint, ".png")
+  ),
+  width = 10,
+  height = 6
+)
