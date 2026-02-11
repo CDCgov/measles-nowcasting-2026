@@ -1,7 +1,6 @@
 library(tidyverse)
 library(yaml)
-lintr::lint_dir()
-styler::style_dir()
+
 
 # Read in nowcasts for validation
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
@@ -11,76 +10,6 @@ fit_type <- config$reporting_delay_type
 state <- config$state
 vint <- config$date
 analysis_date <- config$date
-
-
-latest_missing_rash <- cleaned_linelists |>
-  summarize(missing_rash = sum(is.na(rash_date))) |>
-  as.numeric()
-
-# create missing rash cases dataset if not created, read in if created
-rash_file <- list.files(
-  "output",
-  pattern = "missing_rash_cases.csv", # manual, fitted, or empirical
-  full.names = TRUE
-)
-
-
-if (!exists("output/missing_rash_cases.csv")) {
-  # Run this to create missing rash dataframe
-  missing_rash_cases <- data.frame(
-    vintage_date = as.Date(c(
-      "2025-12-19",
-      "2025-12-23",
-      "2026-01-06",
-      "2026-01-13",
-      "2026-01-16",
-      "2026-01-23",
-      "2026-01-27",
-      "2026-01-30",
-      "2026-02-03",
-      "2026-02-06"
-    )),
-    missing_rash_cases = c(
-      0, # report 12/19
-      0, # report 12/23
-      0, # report 1/6
-      57, # report 1/13
-      62, # report 1/16
-      66, # report 1/23
-      65, # report 1/27
-      59, # report 1/30
-      39, # report 02/03
-      36 # report 02/06
-    )
-  )
-
-  write_csv(missing_rash_cases, file = file.path(
-    "output",
-    "missing_rash_cases.csv"
-  ))
-} else {
-  missing_rash_cases <- read_csv(file.path("output", "missing_rash_cases.csv"),
-    col_types = cols(...1 = col_skip())
-  )
-}
-
-if (analysis_date %in% missing_rash_cases$vintage_date == FALSE) {
-  updated_rash <-
-    data.frame(
-      vintage_date = analysis_date,
-      missing_rash_cases = latest_missing_rash,
-      stringsAsFactors = FALSE # Prevent automatic factor conversion
-    )
-  missing_rash_cases <- rbind(missing_rash_cases, updated_rash)
-} else {}
-
-write.csv(missing_rash_cases, file = file.path(
-  out_dir, "missing_rash_cases.csv"
-))
-write.csv(missing_rash_cases, file = file.path(
-  "output", "missing_rash_cases.csv"
-))
-
 
 # Set of nowcasts to compare against
 validation_set <- paste0(fit_type, "_", state)
