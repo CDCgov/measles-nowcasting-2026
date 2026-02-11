@@ -52,7 +52,6 @@ lim_x |>
     )
   ) +
   labs(
-    #title = "Comparison of Mean Case Count Estimates",
     subtitle = "Last 21 days of each nowcast vintage shown",
     x = "Rash Onset Date",
     y = "Mean Case Count"
@@ -81,7 +80,7 @@ lim_x |>
   mutate(diff = mean - confirm) |>
   ggplot(aes(x = date, y = diff, color = type, fill = type)) +
   geom_col() +
-  facet_wrap(~vintage_date + type, scales = "free_x", ncol = 4) +
+  facet_wrap(~ vintage_date + type, scales = "free_x", ncol = 4) +
   theme_minimal() +
   labs(
     x = "",
