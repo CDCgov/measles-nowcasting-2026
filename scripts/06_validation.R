@@ -1,6 +1,7 @@
 library(tidyverse)
 library(yaml)
 
+
 # Read in nowcasts for validation
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
 config <- read_yaml(file.path(out_dir, "config.yaml"))
@@ -8,6 +9,7 @@ config <- read_yaml(file.path(out_dir, "config.yaml"))
 fit_type <- config$reporting_delay_type
 state <- config$state
 vint <- config$date
+analysis_date <- config$date
 
 # Set of nowcasts to compare against
 validation_set <- paste0(fit_type, "_", state)
@@ -32,6 +34,7 @@ latest_linelist <- read_csv(
 
 # Loop over nowcast folders and extract results
 vintage_results <- list()
+missing_rash_results <- list() # Count of missing rash onsets for each vintage
 for (i in seq_along(nowcasts)) {
   # Each folder has the specified config with parameters
   folder <- nowcasts[i]
@@ -55,6 +58,20 @@ for (i in seq_along(nowcasts)) {
     select(-type) |>
     mutate(vintage_date = vintage_date) |>
     left_join(linelist_used, by = "date")
+
+  # Read cleaned linelist for this vintage and count missing rash onsets
+  cleaned_linelist_vintage <- read_csv(
+    file.path(folder, "cleaned_linelists.csv"),
+    show_col_types = FALSE
+  )
+  missing_rash_count <- cleaned_linelist_vintage |>
+    summarize(missing_rash = sum(is.na(rash_date))) |>
+    pull(missing_rash)
+
+  missing_rash_results[[i]] <- data.frame(
+    vintage_date = as.Date(vintage_date),
+    missing_rash_cases = missing_rash_count
+  )
 }
 
 # Bind and save vintage results
@@ -67,6 +84,18 @@ write.csv(
   file.path(
     out_dir,
     paste0("vintage_results_", vint, ".csv")
+  ),
+  row.names = FALSE
+)
+
+# Bind and save missing rash cases
+missing_rash_cases <- bind_rows(missing_rash_results)
+
+write.csv(
+  missing_rash_cases,
+  file.path(
+    out_dir,
+    "missing_rash_cases.csv"
   ),
   row.names = FALSE
 )
