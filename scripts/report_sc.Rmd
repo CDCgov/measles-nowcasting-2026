@@ -129,13 +129,6 @@ plotting_cumulative <- vintage_results |>
     cumulative_cases_latest = cumsum(confirm)
   )
 
-# extract missing rash
-latest_missing_rash <- cleaned_linelist |>
-  summarize(missing_rash = sum(is.na(rash_date))) |>
-  as.numeric()
-
-
-
 # estimates cumulative cases for nowcast
 nowcast_cumulative_cases <- plotting_cumulative |>
   filter(date == analysis_date & vintage_date == analysis_date) |>
