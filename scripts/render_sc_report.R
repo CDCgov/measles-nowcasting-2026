@@ -4,9 +4,13 @@ library(rmarkdown)
 library(here)
 library(yaml)
 
-# Get output directory from environment variable
+# Makefile runs:Get output directory from environment variable
 out_dir <- Sys.getenv("OUTDIR")
+if (!is.na(out_dir) && out_dir != "") {
+  config <- read_yaml(file.path(out_dir, "config.yaml"))
+}
 
+# For local runs: create out_dir on the fly based on config file
 if (is.na(out_dir) || out_dir == "") {
   cat("OUTDIR environment variable is not set.\n")
   cat("Generating out_dir variable from config file under inputs/ instead.\n")

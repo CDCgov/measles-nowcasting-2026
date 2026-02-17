@@ -125,9 +125,13 @@ plotting_cumulative <- vintage_results |>
     cumulative_cases = cumsum(confirm_temp),
     cumulative_nowcast_mean = cumsum(mean),
     cumulative_nowcast_median = cumsum(median),
-    cumulative_upper_90 = cumsum(upper_90),
+    cumulative_lower = cumsum(lower_50),
+    cumulative_upper = cumsum(upper_50),
     cumulative_cases_latest = cumsum(confirm)
-  )
+  ) |>
+  ungroup()
+
+vintages <- unique(vintage_results$vintage_date)
 
 # estimates cumulative cases for nowcast
 nowcast_cumulative_cases <- plotting_cumulative |>
@@ -261,7 +265,16 @@ fit_table <- model_fit$summary |>
   rename(Measure = measure, Estimate = estimate)
 ```
 
-`r fit_table|> kable()`
+
+```{r}
+kable(fit_table) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = TRUE,
+    position = "left"
+  ) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0d1a43")
+```
 
 ## Model validation
 
@@ -270,63 +283,82 @@ fit_table <- model_fit$summary |>
 Let's compare previous nowcasts to most recent linelists, first for cumulative cases:
 
 
-```{r validation, fig.height=10, fig.cap = "Nowcasted cumulative cases compared with reported cases. Each color shows nowcast estimates from each line list. The dotted lines show nowcasted estimates while the solid lines are reported cases up to that line list date. The black line shows the most recent line list and nowcast estimates. If the nowcasts are close to the black line, the nowcast was able to adjust for reporting delays and detect outbreak trends. Note this analysis excludes cases with missing rash onset date."}
+```{r validation, fig.height=12, fig.cap = "Nowcasted cumulative cases compared with reported cases. Each color shows nowcast estimates from each line list. The dotted lines show nowcasted estimates while the solid lines are reported cases up to that line list date. The black line shows the most recent line list and nowcast estimates. If the nowcasts are close to the black line, the nowcast was able to adjust for reporting delays and detect outbreak trends. Note this analysis excludes cases with missing rash onset date."}
 # nolint start
 
-vintages <- unique(vintage_results$vintage_date)
+most_recent_data <- plotting_cumulative |>
+  filter(vintage_date == max(vintage_date)) |>
+  select(date,
+    most_recent_cumulative_cases = cumulative_cases
+  )
 
-# Create start/end windows for each vintage
-plotting_windows <- plotting_cumulative |>
-  mutate(
-    vintage_date = as.Date(vintage_date),
-    window_start = vintage_date - 7,
-    window_end = vintage_date
-  ) |>
-  filter(date > window_start & date <= window_end)
+
+plotting_dates <- vintage_results |>
+  expand(date, vintage_date) |>
+  arrange(vintage_date) |>
+  full_join(most_recent_data, by = "date") |>
+  group_by(vintage_date) |>
+  filter(date > vintage_date - 30 & date < vintage_date + 21) ## set plot window
+
+
+## plot with correct colors
+
+col1 <- "#0d1a43"
+col2 <- "#059896"
 
 colors <- c(
-  scales::hue_pal()(length(vintages) - 1),
-  "black"
+  scales::hue_pal()(length(unique(vintage_results$vintage_date)) - 1),
+  col1
 )
 
-names(colors) <- vintages
-
-ggplot() +
+plotting_dates |>
+  left_join(plotting_cumulative, by = c("date", "vintage_date")) |>
+  ggplot() +
   geom_line(
-    data = plotting_windows,
     aes(
       x = date,
-      y = cumulative_nowcast_mean,
-      color = as.factor(vintage_date),
-      group = vintage_date,
-      linetype = "Nowcasted",
-      linewidth = "Nowcasted"
-    )
+      y = most_recent_cumulative_cases
+    ),
+    color = col1,
+    linewidth = 0.5
   ) +
   geom_line(
-    data = plotting_cumulative,
     aes(
       x = date,
       y = cumulative_cases,
-      color = as.factor(vintage_date),
-      linetype = "Reported",
-      linewidth = "Reported"
-    )
+      color = factor(vintage_date)
+    ),
+    linewidth = .7
   ) +
-  scale_color_manual(name = "Report date", values = colors) +
-  labs(x = "Date of rash onset", y = "Cumulative cases\n with rash onset date", color = "Report date") +
-  scale_linetype_manual(name = "", values = c("Reported" = "solid", "Nowcasted" = "dotted")) +
-  scale_linewidth_manual(name = "", values = c("Reported" = 0.5, "Nowcasted" = 1)) +
-  xlim(as.Date("2025-12-01"), NA) +
-  theme_minimal() +
-  theme(
-    axis.title = element_text(size = 20, face = "bold"),
-    axis.text = element_text(size = 18),
-    strip.text = element_text(size = 20),
-    legend.text = element_text(size = 20),
-    legend.title = element_text(size = 20, face = "bold")
+  geom_line(
+    aes(
+      x = date,
+      y = cumulative_nowcast_mean,
+      color = factor(vintage_date)
+    ),
+    linetype = "dashed",
+    linewidth = .7
+  ) +
+  geom_ribbon(
+    aes(
+      x = date,
+      ymin = cumulative_lower,
+      ymax = cumulative_upper,
+      fill = factor(vintage_date)
+    ),
+    alpha = 0.15
+  ) +
+  scale_color_manual(values = colors) +
+  scale_fill_manual(values = colors) +
+  facet_wrap(~vintage_date,
+    scales = "free_x"
+  ) +
+  ggthemes::theme_clean() +
+  labs(
+    title = "Nowcasts (dashed) with 50% range vs vintaged data (color) and most recent data (black)",
+    color = "Vintage Date",
+    fill = "Vintage Date"
   )
-
 # nolint end
 ```
 
@@ -337,14 +369,12 @@ missing_rash_cases <- read_csv("missing_rash_cases.csv")
 
 # create table to plot cumulative cases
 tbl_cumulative <- plotting_cumulative |>
-  filter(date == vintage_date | date == (vintage_date + 7)) |>
+  filter(date == vintage_date) |>
   mutate(
     cumulative_nowcast_mean = round(cumulative_nowcast_mean, 0),
-    time_point = if_else(date == vintage_date, "vintage", "one_week_ahead")
   ) |>
   select(
     vintage_date,
-    time_point,
     cumulative_cases,
     cumulative_nowcast_mean,
     cumulative_cases_latest
@@ -353,13 +383,18 @@ tbl_cumulative <- plotting_cumulative |>
 
 colnames(tbl_cumulative) <- c(
   "Line list date",
-  "Date cutoff",
   "Cum. cases with rash onset",
   "Nowcast mean",
   paste0("Cum. cases with rash onset as of ", analysis_date),
   "Missing rash onset"
 )
-kable(tbl_cumulative)
+kable(tbl_cumulative) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = TRUE,
+    position = "left"
+  ) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0d1a43")
 ```
 
 ### Incident cases
@@ -518,6 +553,21 @@ collapse <- function(x) {
   ifelse(length(y) > 1, str_c(y, collapse = ", "), y)
 }
 
+# Get git commit info
+git_commit <- tryCatch(
+  {
+    system("git rev-parse --short HEAD", intern = TRUE)
+  },
+  error = function(e) "unknown"
+)
+
+git_tag <- tryCatch(
+  {
+    system("git describe --tags --always", intern = TRUE)
+  },
+  error = function(e) git_commit
+)
+
 config_display <- data.frame(
   parameter = names(config),
   value = sapply(X = c(seq_along(names(config))), FUN = collapse)
@@ -527,7 +577,15 @@ config_display <- data.frame(
     "rt_prior", "reporting_delay_type", "samples", "seed"
   ))
 
-kable(config_display, caption = "Analysis Configuration")
+
+kable(config_display, caption = "Analysis Configuration") |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "left"
+  ) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0d1a43")
 ```
 
 **Report Generated**: `r Sys.Date()` \n
+**Git Commit**: `r git_tag` \n

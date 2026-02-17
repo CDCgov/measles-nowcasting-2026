@@ -41,42 +41,6 @@ stan_specs <- stan_opts(
   )
 )
 
-##### Estimate Rt (with GP) #####
-fit_gp <- epinow(
-  data,
-  generation_time = epinow2_gt,
-  delays = epinow2_delay,
-  rt = rt_opts(
-    LogNormal(
-      mean = config$rt_prior_mean,
-      sd = config$rt_prior_sd
-    )
-  ),
-  forecast = forecast_opts(horizon = 14),
-  gp = gp_opts(
-    ls = LogNormal(
-      mean = 7,
-      sd = 7,
-      max = 60
-    )
-  ),
-  obs = obs_opts(scale = Normal(mean = obs_mean, sd = obs_sd)),
-  truncation = epinow2_trunc,
-  stan = stan_specs,
-  verbose = interactive()
-)
-
-write_rds(
-  fit_gp,
-  file.path(out_dir, "rt_fit_gp.rds")
-)
-
-png(file.path(out_dir, "rt_fit_gp.png"),
-  width = 800, height = 600
-)
-plot(fit_gp)
-dev.off()
-
 
 ##### Estimate Rt (with RW) #####
 fit_rw <- epinow(

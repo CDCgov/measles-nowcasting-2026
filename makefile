@@ -2,8 +2,13 @@ DATE := $(shell Rscript -e "cfg <- yaml::read_yaml('input/config.yaml'); cat(cfg
 DELAY_TYPE := $(shell Rscript -e "cfg <- yaml::read_yaml('input/config.yaml'); cat(cfg$$"reporting_delay_type")")
 STATE:= $(shell Rscript -e "cfg <- yaml::read_yaml('input/config.yaml'); cat(cfg$$"state")")
 OUTDIR := output/rt_analysis_$(DATE)_$(DELAY_TYPE)_$(STATE)
+LOGFILE := $(OUTDIR)/build.log
 
-all: prepare_outdir run_scripts run_state_scripts
+
+all: prepare_outdir
+	@echo "Logging all output to $(LOGFILE)"
+	@$(MAKE) run_scripts run_state_scripts 2>&1 | tee -a $(LOGFILE)
+	@echo "Build complete. Log saved to $(LOGFILE)"
 
 prepare_outdir:
 	mkdir -p $(OUTDIR)
