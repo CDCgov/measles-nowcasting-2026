@@ -357,7 +357,9 @@ plotting_dates |>
   labs(
     title = "Nowcasts (dashed) with 50% range vs vintaged data (color) and most recent data (black)",
     color = "Vintage Date",
-    fill = "Vintage Date"
+    fill = "Vintage Date",
+    x = "Date of rash onset",
+    y = "Cumulative cases\n with rash onset"
   )
 # nolint end
 ```
