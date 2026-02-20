@@ -1,6 +1,5 @@
 #!/usr/bin/env Rscript
-# nolint start: line_length_linter, object_name_linter, cyclocomp_linter
-# filepath: /home/yub1/GitHub/measles-model-2025/scripts/00_run_scripts.R
+# nolint start
 #
 # Alternative to run makefile functionality
 # Runs the complete analysis pipeline based on config.yaml settings
@@ -55,8 +54,7 @@ core_scripts <- c(
   "02_set_delays.R",
   "03_fit_delay_dist.R",
   "04_estimate_rt.R",
-  "05_summarize_rt.R",
-  "06_validation.R"
+  "05_validation.R"
 )
 
 cat("Running core analysis scripts...\n")

@@ -1,0 +1,25 @@
+data_url: "https://github.com/reconverse/outbreaks/raw/master/data/measles_hagelloch_1861.RData"
+output_dir: "output/example_nowcast"
+seed: 123
+cores: 4
+samples: 500
+warmup: 500
+chains: 2
+backend: "cmdstanr"
+
+gt_mode: 11.7
+gt_shape: 9.0
+gt_max: 30
+
+inc_mode: 10.0
+inc_shape: 9.0
+inc_max: 30
+
+delay_mean_days: 3
+delay_sdlog: 0.6
+delay_max_days: 30
+
+obs_mean: 0.7
+obs_sd: 0.25
+
+cutoffs: [25, 35, 40]

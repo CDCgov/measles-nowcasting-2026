@@ -164,7 +164,7 @@ if (config$state == "SC") {
   # Correcting index day for delays
   if (config$correct_index_day) {
     delay_data <- delay_data |>
-      mutate(delay = ifelse(delay == 0, 1, delay)) |>
+      mutate(delay = ifelse(delay == 1, 2, delay)) |>
       mutate(delay = delay - 1)
   }
 

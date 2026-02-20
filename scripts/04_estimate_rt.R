@@ -3,23 +3,28 @@ library(tidyverse)
 library(yaml)
 library(rstan)
 
-##### read data and set priors #####
+# ============================================================================
+# INPUTS AND CONFIGURATION
+# ============================================================================
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
 config <- read_yaml(file.path(out_dir, "config.yaml"))
 data <- read_csv(file.path(out_dir, "rash_onset_counts.csv"))
 
+# ============================================================================
+# PRIORS AND OBSERVATION MODEL
+# ============================================================================
 rt_prior_mean <- config$rt_prior_mean
 rt_prior_sd <- config$rt_prior_sd
 
-# for models with underreporting
 obs_mean <- config$obs_mean
 obs_sd <- config$obs_sd
 
-# delay distributions
+# ============================================================================
+# DELAY DISTRIBUTIONS AND TRUNCATION
+# ============================================================================
 gt <- read_rds(file.path(out_dir, "generation_interval.rds"))
 incubation_period <- read_rds(file.path(out_dir, "incubation_period.rds"))
 
-# reporting / truncation based on setup
 trunc_delay <- read_rds(file.path(out_dir, "reporting_delay.rds"))
 
 epinow2_trunc <- trunc_opts(dist = trunc_delay)
@@ -27,7 +32,9 @@ epinow2_gt <- generation_time_opts(gt)
 epinow2_delay <- delay_opts(incubation_period)
 
 
-#### Stan specifications ####
+# ============================================================================
+# STAN CONFIGURATION
+# ============================================================================
 stan_specs <- stan_opts(
   warmup = 5000,
   samples = config$samples,
@@ -42,7 +49,9 @@ stan_specs <- stan_opts(
 )
 
 
-##### Estimate Rt (with RW) #####
+# ============================================================================
+# ESTIMATE RT WITH A RANDOM WALK
+# ============================================================================
 fit_rw <- epinow(
   data,
   generation_time = epinow2_gt,
@@ -62,11 +71,31 @@ fit_rw <- epinow(
   verbose = interactive()
 )
 
+fit_rw <- tibble(summary(fit_rw)) |> mutate(
+  model = "rw"
+)
+
+out <- bind_rows(fit_rw) |> pivot_wider(
+  names_from = model,
+  values_from = estimate
+)
+
+# ============================================================================
+# SAVE MODEL OUTPUT
+# ============================================================================
 write_rds(
   fit_rw,
   file.path(out_dir, "rt_fit_rw.rds")
 )
 
+write_csv(
+  out,
+  file.path(out_dir, "rt_summary.csv")
+)
+
+# ============================================================================
+# SAVE DIAGNOSTIC PLOT
+# ============================================================================
 png(file.path(out_dir, "rt_fit_rw.png"),
   width = 800, height = 600
 )

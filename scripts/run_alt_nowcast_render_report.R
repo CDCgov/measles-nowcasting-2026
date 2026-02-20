@@ -4,7 +4,10 @@ library(rmarkdown)
 library(here)
 library(yaml)
 
-# Get output directory from environment variable
+# ============================================================================
+# OUTPUT DIRECTORY AND CONFIGURATION
+# ============================================================================
+# Get output directory from environment variable.
 out_dir <- Sys.getenv("OUTDIR")
 
 if (is.na(out_dir) || out_dir == "") {
@@ -21,14 +24,19 @@ if (is.na(out_dir) || out_dir == "") {
   Sys.setenv(OUTDIR = out_dir)
 }
 
-# Set full path for markdown rendering
+# ============================================================================
+# SET RENDERING PATH
+# ============================================================================
+# Set full path for markdown rendering.
 full_path <- here(out_dir)
 
-# Run Alt Nowcast Scripts
+# ============================================================================
+# RUN ALTERNATE NOWCAST SCRIPTS
+# ============================================================================
 cat("Running alternate nowcast script...\n")
 alt_scripts <- c(
-  "07_alternate_nowcast.R",
-  "08_alternate_validation.R"
+  "06_alternate_nowcast.R",
+  "07_alternate_validation.R"
 )
 for (i in alt_scripts) {
   script_path <- file.path("scripts", i)
@@ -50,7 +58,9 @@ for (i in alt_scripts) {
 }
 
 
-# Render SC Supplement report
+# ============================================================================
+# RENDER SC SUPPLEMENT REPORT
+# ============================================================================
 report_path <- file.path("scripts", "report_sc_supplement.Rmd")
 
 if (file.exists(report_path)) {

@@ -20,7 +20,6 @@ run_scripts:
 	OUTDIR=$(OUTDIR) Rscript scripts/03_*.R
 	OUTDIR=$(OUTDIR) Rscript scripts/04_*.R
 	OUTDIR=$(OUTDIR) Rscript scripts/05_*.R
-	OUTDIR=$(OUTDIR) Rscript scripts/06_*.R
 
 run_alt_nowcast:
 	@echo "Running alternative disease-agnostic nowcast..."

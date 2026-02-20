@@ -1,8 +1,9 @@
 library(tidyverse)
 library(yaml)
 
-
-# Read in nowcasts for validation
+# ============================================================================
+# LOAD INPUTS AND CONFIGURATION
+# ============================================================================
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
 config <- read_yaml(file.path(out_dir, "config.yaml"))
 
@@ -11,7 +12,9 @@ state <- config$state
 vint <- config$date
 analysis_date <- config$date
 
-# Set of nowcasts to compare against
+# ============================================================================
+# IDENTIFY NOWCASTS TO COMPARE
+# ============================================================================
 validation_set <- paste0(fit_type, "_", state)
 
 nowcasts <- sort(list.files(
@@ -20,7 +23,9 @@ nowcasts <- sort(list.files(
   full.names = TRUE
 ))
 
-# Based on vint being validated: Get latest folder of data
+# ============================================================================
+# LOAD LATEST LINE LIST FOR VALIDATION DATE
+# ============================================================================
 latest_comparison <- file.path(
   "output",
   paste0("rt_analysis_", vint, "_", validation_set)
@@ -32,7 +37,9 @@ latest_linelist <- read_csv(
   )
 )
 
-# Loop over nowcast folders and extract results
+# ============================================================================
+# EXTRACT VINTAGE NOWCAST RESULTS
+# ============================================================================
 vintage_results <- list()
 missing_rash_results <- list() # Count of missing rash onsets for each vintage
 for (i in seq_along(nowcasts)) {
@@ -41,9 +48,8 @@ for (i in seq_along(nowcasts)) {
   config <- read_yaml(file.path(folder, "config.yaml"))
   vintage_date <- config$date
 
-  #  Exclude nowcasts and data later than validation date
-  #  Enables validating the pipeline for earlier dates
-  #   based on data from that timepoint
+  # Exclude nowcasts later than the validation date.
+  # This validates the pipeline using data available at the time.
   if (vintage_date > vint) {
     print("skipping vintage later than validation date")
     next
@@ -54,7 +60,10 @@ for (i in seq_along(nowcasts)) {
   linelist_used <- read.csv(file.path(folder, "rash_onset_counts.csv")) |>
     rename(confirm_temp = confirm) |>
     mutate(date = as.Date(date))
-  vintage_results[[i]] <- summary(nowcast, output = "estimated_reported_cases") |> # nolint
+  vintage_results[[i]] <- summary(
+    nowcast,
+    output = "estimated_reported_cases"
+  ) |> # nolint
     select(-type) |>
     mutate(vintage_date = vintage_date) |>
     left_join(linelist_used, by = "date")
@@ -74,7 +83,9 @@ for (i in seq_along(nowcasts)) {
   )
 }
 
-# Bind and save vintage results
+# ============================================================================
+# SAVE VINTAGE RESULTS
+# ============================================================================
 vintage_results_df <- bind_rows(vintage_results) |>
   left_join(latest_linelist, by = "date") |>
   mutate(vintage_date = as.Date(vintage_date))
@@ -88,7 +99,9 @@ write.csv(
   row.names = FALSE
 )
 
-# Bind and save missing rash cases
+# ============================================================================
+# SAVE MISSING RASH COUNTS
+# ============================================================================
 missing_rash_cases <- bind_rows(missing_rash_results)
 
 write.csv(
@@ -100,7 +113,9 @@ write.csv(
   row.names = FALSE
 )
 
-# Basic vintage comparison plot
+# ============================================================================
+# PLOT: NOWCAST VS REPORTED CASES
+# ============================================================================
 vintage_results_df |>
   ggplot(aes(date)) +
   geom_col(aes(y = confirm_temp), color = "darkgrey") +
