@@ -1,5 +1,6 @@
 library(tidyverse)
 library(yaml)
+library(EpiNow2)
 
 # ============================================================================
 # LOAD INPUTS AND CONFIGURATION
@@ -62,9 +63,10 @@ for (i in seq_along(nowcasts)) {
     mutate(date = as.Date(date))
   vintage_results[[i]] <- summary(
     nowcast,
-    output = "estimated_reported_cases"
+    type = "parameters", params = "reported_cases"
   ) |> # nolint
-    select(-type) |>
+    as_tibble() |>
+    select(-type, -strat) |>
     mutate(vintage_date = vintage_date) |>
     left_join(linelist_used, by = "date")
 
