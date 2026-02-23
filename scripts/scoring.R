@@ -1,12 +1,18 @@
 library(scoringutils)
-# get most recent EpiNow2 version to use get_predictions function for scoring
-# ppm only has EpiNow2 version 1.7
-# but get_predictions was added in 1.8 so need to use "latest"
 #install.packages("EpiNow2", repos = "https://packagemanager.posit.co/cran/__linux__/jammy/latest")
 library(EpiNow2)
+library(rlang)
+library(dplyr)
+library(readr)
+library(yaml)
 
-# This script will calculate scoring metrics for nowcasts of rash onset counts
+# Check that EpiNow2 version is 1.8 or later
+if (packageVersion("EpiNow2") < "1.8.0") {
+  stop("EpiNow2 version 1.8 or later is required to use extraction functions
+  for scoring. Please update EpiNow2, re-run each nowcast, and try again.")
+}
 
+# This script calculate scoring metrics for nowcasts of measles cases in SC
 # per Bosse et al. (2023), we will use the following metrics to
 # evaluate nowcasts (using log-transformed case counts and nowcasts):
 # - CRPS (Continuous Ranked Probability Score)
@@ -14,14 +20,12 @@ library(EpiNow2)
 
 # NOTE: use log(x+1) transformation to handle zero counts
 
-# LL to use as a "truth" for WIS and CRPS calculations across nowcast vintages
-truth_vint <- "2026-02-17"
-
-library(yaml)
-
-# Get output directory from environment variable
+# ----------------------------------------------------------
+# GET OUTPUT DIRECTORY AND CONFIGURATION
+# ----------------------------------------------------------
 out_dir <- Sys.getenv("OUTDIR")
 
+# If not set, read input/config file to construct out_dir variable
 if (is.na(out_dir) || out_dir == "") {
   cat("OUTDIR environment variable is not set.\n")
   cat("Generating out_dir variable from config file under inputs/ instead.\n")
@@ -34,9 +38,9 @@ if (is.na(out_dir) || out_dir == "") {
   )
 }
 
-full_path <- here(out_dir)
-
-# Set of nowcasts to compare against
+# ----------------------------------------------------------
+# COMPILE SET OF NOWCAST NAMES TO COMPARE
+# ----------------------------------------------------------
 fit_type <- config$reporting_delay_type
 state <- config$state
 vint <- config$date
@@ -50,55 +54,77 @@ nowcasts <- sort(list.files(
   full.names = TRUE
 ))
 
+# ----------------------------------------------------------
+# EXTRACT VINTAGE NOWCAST RESULTS AND ADD COMPARISON LL
+# ----------------------------------------------------------
+samp_list <- list()
 
-# extract estimates from nowcasts
-nowcast <- readRDS("output//rt_analysis_2026-02-17_data_SC//rt_fit_rw.rds")
-x <- EpiNow2::get_predictions(nowcast, format = "sample")
-preds <- x |>
-  dplyr::filter(horizon < 1 & sample == 5000)
+for (i in seq_along(nowcasts)) {
+  # Each folder has the specified config with parameters
+  folder <- nowcasts[i]
+  config <- read_yaml(file.path(folder, "config.yaml"))
+  vintage_date <- config$date
 
-names(nowcast)
+  # Exclude nowcasts later than the validation date.
+  # This validates the pipeline using data available at the time.
+  if (vintage_date > vint) {
+    print("skipping vintage later than validation date")
+    next
+  }
 
-library(rlang)
-library(dplyr)
-s <- EpiNow2::get_predictions(nowcast, format = "summary")
-s <- summary(nowcast, type = "parameters", params = "reported_cases")
-ncast <- s |>
-  dplyr::filter(.data$type == "estimate based on partial data")
-# we don't score the forecasted values (horizon > 0)
-# need the nowcasted vals (estimates based on partial data)
+  print(paste0("Processing nowcast: ", folder))
+  nowcast <- read_rds(file.path(folder, "rt_fit_rw.rds"))
+  samp <- nowcast |>
+    get_samples() |>
+    filter(
+      .data$type == "estimate based on partial data" &
+        .data$variable == "reported_cases"
+    ) |>
+    mutate(vintage_date = !!vintage_date)
+  samp_list[[i]] <- samp
+}
 
-samp <- get_samples(nowcast)
-samp_filtered <- samp |>
-  filter(
-    .data$type == "estimate based on partial data" &
-      .data$variable == "reported_cases"
-  )
+## Combine nowcast samples and add comparison LL for scoring
+latest_folder <- max(nowcasts)
+ll <- read_csv(file.path(latest_folder, "rash_onset_counts.csv")) |>
+  mutate(date = as.Date(date))
 
-## LL to compare
-ll <- read.csv("output/rt_analysis_2026-02-17_data_SC/rash_onset_counts.csv")
-ll <- ll |> mutate(date = as.Date(date))
-
-ncasts <- samp_filtered |>
+ncasts <- bind_rows(samp_list) |>
   left_join(ll, by = "date") |>
-  mutate(log_confirm = log(confirm + 1)) |>
-  mutate(log_estimate = log(value + 1)) |>
   select(-strat)
 
-# create forcast object for scoringutils
+# ---------------------------------------------------------
+# CREATE FORECAST OBJECT FOR SCORINGUTILS, SCORE, SUMMARIZE
+# ----------------------------------------------------------
 obj <- as_forecast_sample(
   ncasts,
-  forecast_unit = "date", # add: target date (max date in vintage)
+  forecast_unit = c("vintage_date", "date"),
   observed = "confirm",
   predicted = "value",
   sample_id = "sample"
 ) |>
   transform_forecasts(fun = log_shift, offset = 1, append = TRUE)
 
-# score
-ncast_scored <- score(obj)
-ncast_scored_log <- ncast_scored |> filter(scale == "log")
+obj_quant <- obj |> as_forecast_quantile()
 
-# once we add more nowcast vintages, compare score
-nncast_scored_sum <- ncast_scored_log |>
+## Score forecasts using scoringutils
+ncast_scored <- score(obj) |>
+  filter(scale == "log") |>
   summarize_scores(by = "vintage_date")
+
+ncast_scored_quant <- score(obj_quant) |>
+  filter(scale == "log") |>
+  summarize_scores(by = "vintage_date")
+
+write_csv(ncast_scored, file.path(out_dir, "scores_continuous.csv"))
+write_csv(ncast_scored_quant, file.path(out_dir, "scores_quantile.csv"))
+
+summary <- tibble(
+  vintage_date = ncast_scored$vintage_date,
+  crps = ncast_scored$crps,
+  wis = ncast_scored_quant$wis,
+  coverage_50 = ncast_scored_quant$interval_coverage_50,
+  coverage_90 = ncast_scored_quant$interval_coverage_90
+)
+
+write_csv(summary, file.path(out_dir, "scores_summary.csv"))
