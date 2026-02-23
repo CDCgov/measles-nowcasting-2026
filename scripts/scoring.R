@@ -1,5 +1,4 @@
 library(scoringutils)
-#install.packages("EpiNow2", repos = "https://packagemanager.posit.co/cran/__linux__/jammy/latest")
 library(EpiNow2)
 library(rlang)
 library(dplyr)
