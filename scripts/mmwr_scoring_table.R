@@ -87,7 +87,6 @@ for (i in seq_along(nowcasts)) {
   samples_list[[i]] <- this_samp
 
   # Get summary of nowcast for the vintage
-  # option 1: summary by sample
   this_summary_by_sample <- nowcast |>
     get_samples() |>
     filter(variable == "reported_cases", type != "forecast") |>
@@ -110,33 +109,7 @@ for (i in seq_along(nowcasts)) {
     ) |>
     select(vintage_date, summary_by_sample)
 
-  # option 2: summary by day
-  this_summary_by_day <- nowcast |>
-    summary(type = "parameters") |>
-    filter(variable == "reported_cases", type != "forecast") |>
-    reframe(
-      cuml_median = cumsum(median),
-      cuml_lower_50 = cumsum(lower_50),
-      cuml_upper_50 = cumsum(upper_50)
-    ) |>
-    slice_tail() |>
-    mutate(vintage_date = !!vintage_date) |>
-    mutate(
-      summary_by_day = paste0(
-        round(cuml_median), " (",
-        round(cuml_lower_50), " - ",
-        round(cuml_upper_50), ")"
-      )
-    ) |>
-    select(vintage_date, summary_by_day)
-
-  # merge both options
-  this_summary_text <- merge(
-    this_summary_by_sample,
-    this_summary_by_day,
-    by = "vintage_date"
-  )
-  nowcast_summary[[i]] <- this_summary_text
+  nowcast_summary[[i]] <- this_summary_by_sample
 
   # Get cuml case counts at time of vintage
   this_temp_cuml_ll <- read_csv(file.path(folder, "rash_onset_counts.csv")) |>
@@ -179,6 +152,7 @@ cuml_ll_final <- ll |>
 ## add it with the final cumulative count at that vintage
 ## E.g. if the vintage is 2026-01-23, but the cuml ll only has counts up to
 ## 2026-01-22, add a row for 2026-01-23 with the cuml count from 2026-01-22
+missing_vints <- setdiff(vint, incl_vints)
 if (!vint %in% unique(cuml_ll_final$vintage_date)) {
   final_cuml <- ll |>
     mutate(cuml_confirm = cumsum(confirm)) |>
@@ -219,13 +193,29 @@ ncast_scored_quant <- score(obj_quant) |>
   filter(scale == "log") |>
   summarize_scores(by = "vintage_date")
 
+# -----------------------------------------------------------
+# GET FINAL LL FOR COMPARISON WITH NOWCASTS
+# -----------------------------------------------------------
 
+final_ll <- read_csv(file.path(max(nowcasts), "rash_onset_counts.csv")) |>
+  mutate(date = as.Date(date)) |>
+  complete(
+    date = seq.Date(min(date), max(as.Date(vint)), by = "day"),
+    fill = list(confirm = 0)
+  ) |>
+  mutate(cuml_confirm = cumsum(confirm)) |>
+  select(date, cuml_confirm) |>
+  filter(date %in% incl_vints)
+
+
+# ----------------------------------------------------------
+# CREATE SUMMARY TABLE OF SCORES AND OUTPUT
+# ----------------------------------------------------------
 summary <- tibble(
   vintage_date = ncast_scored_log$vintage_date,
-  cuml_ncast_by_day = nowcast_summary_table$summary_by_day,
-  cuml_ncast_by_sample = nowcast_summary_table$summary_by_sample,
+  cuml_ncast = nowcast_summary_table$summary_by_sample,
   cuml_temp_ll = all_temp_cuml_ll$cuml_confirm,
-  cuml_ll = cuml_ll_final$cuml_confirm,
+  cuml_ll = final_ll$cuml_confirm,
   crps = round(ncast_scored_log$crps, 3),
   wis = round(ncast_scored_quant$wis, 3),
   coverage_50 = round(ncast_scored_quant$interval_coverage_50, 3),
