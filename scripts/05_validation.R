@@ -1,5 +1,6 @@
 library(tidyverse)
 library(yaml)
+library(EpiNow2)
 
 # ============================================================================
 # LOAD INPUTS AND CONFIGURATION
@@ -40,8 +41,13 @@ latest_linelist <- read_csv(
 # ============================================================================
 # EXTRACT VINTAGE NOWCAST RESULTS
 # ============================================================================
+## Incidence results based on summary of posterior distribution
 vintage_results <- list()
-missing_rash_results <- list() # Count of missing rash onsets for each vintage
+## Cumulative results based on full posterior distribution
+vintage_results_cuml <- list()
+## Count of missing rash onsets for each vintage
+missing_rash_results <- list()
+
 for (i in seq_along(nowcasts)) {
   # Each folder has the specified config with parameters
   folder <- nowcasts[i]
@@ -57,15 +63,36 @@ for (i in seq_along(nowcasts)) {
 
   print(paste0("Processing nowcast: ", folder))
   nowcast <- read_rds(file.path(folder, "rt_fit_rw.rds"))
+
+  # Read cleaned linelist for this vintage
   linelist_used <- read.csv(file.path(folder, "rash_onset_counts.csv")) |>
     rename(confirm_temp = confirm) |>
     mutate(date = as.Date(date))
+
+  # Get summary of incidence nowcast for the vintage
   vintage_results[[i]] <- summary(
     nowcast,
-    output = "estimated_reported_cases"
+    type = "parameters", params = "reported_cases"
   ) |> # nolint
-    select(-type) |>
+    as_tibble() |>
+    select(-type, -strat) |>
     mutate(vintage_date = vintage_date) |>
+    left_join(linelist_used, by = "date")
+
+  # Get cumulative nowcast results for the vintage
+  vintage_results_cuml[[i]] <- nowcast |>
+    get_samples() |>
+    filter(variable == "reported_cases", type != "forecast") |>
+    group_by(sample) |>
+    mutate(cuml_cases = cumsum(value)) |>
+    ungroup() |>
+    group_by(date) |>
+    reframe(
+      cuml_median = median(cuml_cases),
+      cuml_lower_50 = quantile(cuml_cases, 0.25),
+      cuml_upper_50 = quantile(cuml_cases, 0.75)
+    ) |>
+    mutate(vintage_date = !!vintage_date) |>
     left_join(linelist_used, by = "date")
 
   # Read cleaned linelist for this vintage and count missing rash onsets
@@ -84,7 +111,7 @@ for (i in seq_along(nowcasts)) {
 }
 
 # ============================================================================
-# SAVE VINTAGE RESULTS
+# SAVE VINTAGE RESULTS (INCIDENCE AND CUMULATIVE)
 # ============================================================================
 vintage_results_df <- bind_rows(vintage_results) |>
   left_join(latest_linelist, by = "date") |>
@@ -95,6 +122,19 @@ write.csv(
   file.path(
     out_dir,
     paste0("vintage_results_", vint, ".csv")
+  ),
+  row.names = FALSE
+)
+
+vintage_results_cuml_df <- bind_rows(vintage_results_cuml) |>
+  left_join(latest_linelist, by = "date") |>
+  mutate(vintage_date = as.Date(vintage_date))
+
+write.csv(
+  vintage_results_cuml_df,
+  file.path(
+    out_dir,
+    paste0("vintage_results_cuml_", vint, ".csv")
   ),
   row.names = FALSE
 )

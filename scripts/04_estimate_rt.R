@@ -71,15 +71,6 @@ fit_rw <- epinow(
   verbose = interactive()
 )
 
-fit_rw <- tibble(summary(fit_rw)) |> mutate(
-  model = "rw"
-)
-
-out <- bind_rows(fit_rw) |> pivot_wider(
-  names_from = model,
-  values_from = estimate
-)
-
 # ============================================================================
 # SAVE MODEL OUTPUT
 # ============================================================================
@@ -88,10 +79,6 @@ write_rds(
   file.path(out_dir, "rt_fit_rw.rds")
 )
 
-write_csv(
-  out,
-  file.path(out_dir, "rt_summary.csv")
-)
 
 # ============================================================================
 # SAVE DIAGNOSTIC PLOT

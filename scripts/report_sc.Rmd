@@ -102,8 +102,7 @@ if (file.exists(model_fit_path)) {
   stop("Rt fit object not found in: ", model_fit_path)
 }
 
-
-# read in the results for each line list vintage
+# read in the results for each line list vintage (incidence)
 vintage_results <- read_csv(
   paste0("vintage_results_", analysis_date, ".csv"),
   col_types = cols(
@@ -112,8 +111,17 @@ vintage_results <- read_csv(
   )
 )
 
+# read in the results for each line list vintage (cumulative)
+vintage_results_cuml <- read_csv(
+  paste0("vintage_results_cuml_", analysis_date, ".csv"),
+  col_types = cols(
+    date = col_date(format = "%Y-%m-%d"),
+    vintage_date = col_date(format = "%Y-%m-%d")
+  )
+)
+
 # make df for cumulative plots and tables
-plotting_cumulative <- vintage_results |>
+plotting_cumulative <- vintage_results_cuml |>
   group_by(vintage_date) |>
   mutate(
     confirm_temp = ifelse(
@@ -121,23 +129,19 @@ plotting_cumulative <- vintage_results |>
       0,
       confirm_temp
     ),
-    confirm = ifelse(is.na(confirm) & date <= vintage_date, 0, confirm),
-    cumulative_cases = cumsum(confirm_temp),
-    cumulative_nowcast_mean = cumsum(mean),
-    cumulative_nowcast_median = cumsum(median),
-    cumulative_lower = cumsum(lower_50),
-    cumulative_upper = cumsum(upper_50),
-    cumulative_cases_latest = cumsum(confirm)
+    confirm = ifelse(is.na(confirm) & date <= vintage_date, 0, confirm)
   ) |>
+  mutate(cumulative_cases_latest = cumsum(confirm)) |>
+  mutate(cumulative_cases = cumsum(confirm_temp)) |>
   ungroup()
 
-vintages <- unique(vintage_results$vintage_date)
+vintages <- unique(vintage_results_cuml$vintage_date)
 
 # estimates cumulative cases for nowcast
 nowcast_cumulative_cases <- plotting_cumulative |>
-  filter(date == analysis_date & vintage_date == analysis_date) |>
-  ungroup() |>
-  select(cumulative_nowcast_mean) |>
+  filter(vintage_date == analysis_date) |>
+  slice_tail() |>
+  pull(cuml_median) |>
   as.numeric() |>
   round(0)
 ```
@@ -149,10 +153,10 @@ Date of line list data: **`r analysis_date`**
   <p>
     Models suggest the outbreak in South Carolina is
     <strong>
-      `r model_fit$summary$estimate[2]`
+      `r model_fit |> summary() |> filter(measure == "Expected change in reports") |> pull(estimate)`
     </strong>
-    (R=`r model_fit$summary$estimate[3]`) and has dropped from the peak in late December
-    (R=4.8 (2.7–8.8)). The model estimates `r model_fit$summary$estimate[1]` new infections per day.
+    (R=`r model_fit |> summary() |> filter(measure == "Effective reproduction no.") |> pull(estimate)`) and has dropped from the peak in late December
+    (R=4.8 (2.7–8.8)). The model estimates `r model_fit |> summary() |> filter(measure == "New infections per day") |> pull(estimate)` new infections per day.
     When reporting is complete, we expect there will be `r nowcast_cumulative_cases` cumulative cases
     with rash onset dates through `r analysis_date`. Models do not yet account for cases with missing rash onset dates.
   </p>
@@ -260,7 +264,8 @@ ggsave(paste0(
   ".png"
 ), height = 10, width = 15, units = "in")
 
-fit_table <- model_fit$summary |>
+fit_table <- model_fit |>
+  summary() |>
   select("measure", "estimate") |>
   rename(Measure = measure, Estimate = estimate)
 ```
@@ -289,11 +294,11 @@ Let's compare previous nowcasts to most recent linelists, first for cumulative c
 most_recent_data <- plotting_cumulative |>
   filter(vintage_date == max(vintage_date)) |>
   select(date,
-    most_recent_cumulative_cases = cumulative_cases
+    most_recent_cumulative_cases = cumulative_cases_latest
   )
 
 
-plotting_dates <- vintage_results |>
+plotting_dates <- vintage_results_cuml |>
   expand(date, vintage_date) |>
   arrange(vintage_date) |>
   full_join(most_recent_data, by = "date") |>
@@ -307,7 +312,7 @@ col1 <- "#0d1a43"
 col2 <- "#059896"
 
 colors <- c(
-  scales::hue_pal()(length(unique(vintage_results$vintage_date)) - 1),
+  scales::hue_pal()(length(unique(vintage_results_cuml$vintage_date)) - 1),
   col1
 )
 
@@ -333,7 +338,7 @@ plotting_dates |>
   geom_line(
     aes(
       x = date,
-      y = cumulative_nowcast_mean,
+      y = cuml_median,
       color = factor(vintage_date)
     ),
     linetype = "dashed",
@@ -342,8 +347,8 @@ plotting_dates |>
   geom_ribbon(
     aes(
       x = date,
-      ymin = cumulative_lower,
-      ymax = cumulative_upper,
+      ymin = cuml_lower_50,
+      ymax = cuml_upper_50,
       fill = factor(vintage_date)
     ),
     alpha = 0.15
@@ -371,14 +376,15 @@ missing_rash_cases <- read_csv("missing_rash_cases.csv")
 
 # create table to plot cumulative cases
 tbl_cumulative <- plotting_cumulative |>
-  filter(date == vintage_date) |>
+  group_by(vintage_date) |>
+  slice_tail(n = 1) |>
   mutate(
-    cumulative_nowcast_mean = round(cumulative_nowcast_mean, 0),
+    cuml_median = round(cuml_median, 0),
   ) |>
   select(
     vintage_date,
     cumulative_cases,
-    cumulative_nowcast_mean,
+    cuml_median,
     cumulative_cases_latest
   ) |>
   left_join(missing_rash_cases, by = "vintage_date")
@@ -386,7 +392,7 @@ tbl_cumulative <- plotting_cumulative |>
 colnames(tbl_cumulative) <- c(
   "Line list date",
   "Cum. cases with rash onset",
-  "Nowcast mean",
+  "Nowcast median",
   paste0("Cum. cases with rash onset as of ", analysis_date),
   "Missing rash onset"
 )
@@ -439,9 +445,9 @@ p <- ggplot() +
   geom_line(
     data = old_data,
     aes(
-      y = mean,
+      y = median,
       x = date,
-      linetype = "Estimated cases (mean)"
+      linetype = "Estimated cases (median)"
     ),
     color = col2, linewidth = 1.05
   ) +
@@ -467,7 +473,7 @@ p <- ggplot() +
   scale_linetype_manual(
     name = "Nowcast",
     values = c(
-      "Estimated cases (mean)" = "dotted"
+      "Estimated cases (median)" = "dotted"
     )
   ) +
   labs(x = "Date of rash onset", y = "Number of cases\n with rash onset", ) +
