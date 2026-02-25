@@ -445,9 +445,9 @@ p <- ggplot() +
   geom_line(
     data = old_data,
     aes(
-      y = mean,
+      y = median,
       x = date,
-      linetype = "Estimated cases (mean)"
+      linetype = "Estimated cases (median)"
     ),
     color = col2, linewidth = 1.05
   ) +
@@ -473,7 +473,7 @@ p <- ggplot() +
   scale_linetype_manual(
     name = "Nowcast",
     values = c(
-      "Estimated cases (mean)" = "dotted"
+      "Estimated cases (median)" = "dotted"
     )
   ) +
   labs(x = "Date of rash onset", y = "Number of cases\n with rash onset", ) +
