@@ -271,7 +271,7 @@ init_ll_date <- as.Date("2025-12-19")
 lookback_date <- init_ll_date - 30
 
 ## Plot
-plot_data |>
+plot <- plot_data |>
   filter(date >= lookback_date) |>
   ggplot(aes(x = date, y = confirm)) +
   geom_rect(
@@ -285,12 +285,19 @@ plot_data |>
   geom_bar(stat = "identity", color = "black", fill = "black") +
   labs(
     x = "Date",
-    y = paste0("Daily Reported Cases as of ", vint)
+    y = "'Final' Daily Reported Cases"
   ) +
   scale_fill_manual(name = "Rt", values = nowcast_cols) +
   scale_color_manual(name = "Rt", values = nowcast_cols) +
   theme_minimal() +
-  theme(legend.position = "bottom") +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_text(size = 14, face = "bold"),
+    legend.text = element_text(size = 14),
+    axis.title = element_text(size = 18, face = "bold"),
+    axis.text = element_text(size = 18),
+    plot.title = element_text(size = 14, face = "bold")
+  ) +
   geom_label(
     aes(
       x = as.Date("2025-12-06"), y = 18,
@@ -303,5 +310,6 @@ plot_data |>
 
 ggsave(
   file.path(out_dir, paste0(vint, "_scores_summary_plot.png")),
+  plot = plot,
   width = 10, height = 6
 )
