@@ -13,12 +13,7 @@ if (packageVersion("EpiNow2") < "1.8.0") {
 }
 
 # This script calculate scoring metrics for nowcasts of measles cases in SC
-# per Bosse et al. (2023), we will use the following metrics to
-# evaluate nowcasts (using log-transformed case counts and nowcasts):
-# - CRPS (Continuous Ranked Probability Score)
-# - Prediction Interval (PI) coverage
-
-# NOTE: use log(x+1) transformation to handle zero counts
+# for the MMWR report.
 
 # ----------------------------------------------------------
 # GET OUTPUT DIRECTORY AND CONFIGURATION
