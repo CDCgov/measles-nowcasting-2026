@@ -295,7 +295,8 @@ plot_data |>
     aes(
       x = as.Date("2025-12-06"), y = 18,
       label = "Initial nowcast\n based on\n12/19 LL"
-    ), size = 3
+    ),
+    size = 3
   ) +
   geom_vline(xintercept = as.Date("2025-12-19"), linetype = "dashed")
 
