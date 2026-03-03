@@ -232,6 +232,8 @@ write_xlsx(summary, file_name)
 # --------------------------------------------------------------
 # PLOT SCORES OVER TIME WITH FINAL LL - IN PROGRESS, NOT FINALIZED
 # --------------------------------------------------------------
+
+# Gather data
 plot_data <- summary |>
   select(vintage_date, qualitative_summary) |>
   mutate(date = as.Date(vintage_date)) |>
@@ -254,7 +256,23 @@ plot_data <- summary |>
   )) |>
   left_join(final_ll, by = c("date"))
 
+## Colors for nowcast categories
+brewer_cols <- RColorBrewer::brewer.pal(7, "RdBu")
+nowcast_cols <- c(
+  "Likely increasing" = brewer_cols[3],
+  "Increasing" = brewer_cols[2],
+  "Stable" = "grey70",
+  "Likely decreasing" = brewer_cols[5],
+  "Decreasing" = brewer_cols[6]
+)
+
+## Initial LL date to limit graph
+init_ll_date <- as.Date("2025-12-19")
+lookback_date <- init_ll_date - 30
+
+## Plot
 plot_data |>
+  filter(date >= lookback_date) |>
   ggplot(aes(x = date, y = confirm)) +
   geom_rect(
     aes(
@@ -269,22 +287,18 @@ plot_data |>
     x = "Date",
     y = paste0("Daily Reported Cases as of ", vint)
   ) +
-  scale_fill_manual(name = "Rt", values = c(
-    "Likely increasing" = "#76a1af",
-    "Increasing" = "#1d7fa0",
-    "Stable" = "#c9c4c4",
-    "Likely decreasing" = "#a0a0a0",
-    "Decreasing" = "#484747"
-  )) +
-  scale_color_manual(name = "Rt", values = c(
-    "Likely increasing" = "#76a1af",
-    "Increasing" = "#1d7fa0",
-    "Stable" = "#c9c4c4",
-    "Likely decreasing" = "#a0a0a0",
-    "Decreasing" = "#484747"
-  )) +
+  scale_fill_manual(name = "Rt", values = nowcast_cols) +
+  scale_color_manual(name = "Rt", values = nowcast_cols) +
   theme_minimal() +
-  theme(legend.position = "bottom")
+  theme(legend.position = "bottom") +
+  geom_label(
+    aes(
+      x = as.Date("2025-12-06"), y = 18,
+      label = "Initial nowcast\n based on\n12/19 LL"
+    ), size = 3
+  ) +
+  geom_vline(xintercept = as.Date("2025-12-19"), linetype = "dashed")
+
 
 ggsave(
   file.path(out_dir, paste0(vint, "_scores_summary_plot.png")),
