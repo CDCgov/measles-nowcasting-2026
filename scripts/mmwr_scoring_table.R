@@ -4,6 +4,7 @@ library(rlang)
 library(dplyr)
 library(readr)
 library(yaml)
+library(writexl)
 
 # Check that EpiNow2 version is 1.8 or later
 if (packageVersion("EpiNow2") < "1.8.0") {
@@ -12,12 +13,7 @@ if (packageVersion("EpiNow2") < "1.8.0") {
 }
 
 # This script calculate scoring metrics for nowcasts of measles cases in SC
-# per Bosse et al. (2023), we will use the following metrics to
-# evaluate nowcasts (using log-transformed case counts and nowcasts):
-# - CRPS (Continuous Ranked Probability Score)
-# - Prediction Interval (PI) coverage
-
-# NOTE: use log(x+1) transformation to handle zero counts
+# for the MMWR report.
 
 # ----------------------------------------------------------
 # GET OUTPUT DIRECTORY AND CONFIGURATION
@@ -109,7 +105,15 @@ for (i in seq_along(nowcasts)) {
     ) |>
     select(vintage_date, summary_by_sample)
 
-  nowcast_summary[[i]] <- this_summary_by_sample
+  # Add qualitative summary of nowcast for the vintage to list for scoring table
+  qual_sum <- nowcast |>
+    summary() |>
+    filter(measure == "Expected change in reports") |>
+    pull(estimate)
+
+  this_summary <- cbind(this_summary_by_sample, tibble(qual_sum = !!qual_sum))
+
+  nowcast_summary[[i]] <- this_summary
 
   # Get cuml case counts at time of vintage
   this_temp_cuml_ll <- read_csv(file.path(folder, "rash_onset_counts.csv")) |>
@@ -174,23 +178,16 @@ obj <- as_forecast_sample(
   observed = "confirm",
   predicted = "value",
   sample_id = "sample"
-) |>
-  transform_forecasts(fun = log_shift, offset = 1, append = TRUE)
+)
 
 obj_quant <- obj |> as_forecast_quantile()
 
 ## Score forecasts using scoringutils
 
-ncast_scored_log <- score(obj) |>
-  filter(scale == "log") |>
-  summarize_scores(by = "vintage_date")
-
-ncast_scored_natural <- score(obj) |>
-  filter(scale == "natural") |>
+ncast_scored_continuous <- score(obj) |>
   summarize_scores(by = "vintage_date")
 
 ncast_scored_quant <- score(obj_quant) |>
-  filter(scale == "log") |>
   summarize_scores(by = "vintage_date")
 
 # -----------------------------------------------------------
@@ -202,7 +199,9 @@ final_ll <- read_csv(file.path(max(nowcasts), "rash_onset_counts.csv")) |>
   complete(
     date = seq.Date(min(date), max(as.Date(vint)), by = "day"),
     fill = list(confirm = 0)
-  ) |>
+  )
+
+final_ll_cuml_vints <- final_ll |>
   mutate(cuml_confirm = cumsum(confirm)) |>
   select(date, cuml_confirm) |>
   filter(date %in% incl_vints)
@@ -212,15 +211,105 @@ final_ll <- read_csv(file.path(max(nowcasts), "rash_onset_counts.csv")) |>
 # CREATE SUMMARY TABLE OF SCORES AND OUTPUT
 # ----------------------------------------------------------
 summary <- tibble(
-  vintage_date = ncast_scored_log$vintage_date,
+  vintage_date = ncast_scored_continuous$vintage_date,
   cuml_ncast = nowcast_summary_table$summary_by_sample,
   cuml_temp_ll = all_temp_cuml_ll$cuml_confirm,
-  cuml_ll = final_ll$cuml_confirm,
-  crps = round(ncast_scored_log$crps, 3),
+  cuml_ll = final_ll_cuml_vints$cuml_confirm,
   wis = round(ncast_scored_quant$wis, 3),
+  underprediction = round(ncast_scored_quant$underprediction, 3),
+  overprediction = round(ncast_scored_quant$overprediction, 3),
+  dispersion = round(ncast_scored_quant$dispersion, 3),
   coverage_50 = round(ncast_scored_quant$interval_coverage_50, 3),
   coverage_90 = round(ncast_scored_quant$interval_coverage_90, 3),
-  ae_median = round(ncast_scored_natural$ae_median, 1)
+  ae_median = round(ncast_scored_quant$ae_median, 1),
+  qualitative_summary = nowcast_summary_table$qual_sum
 )
 
-write_csv(summary, file.path(out_dir, "scores_summary.csv"))
+file_name <- file.path(out_dir, paste0(vint, "_scores_summary.xlsx"))
+write_xlsx(summary, file_name)
+
+
+# --------------------------------------------------------------
+# PLOT SCORES OVER TIME WITH FINAL LL - IN PROGRESS, NOT FINALIZED
+# --------------------------------------------------------------
+
+# Gather data
+plot_data <- summary |>
+  select(vintage_date, qualitative_summary) |>
+  mutate(date = as.Date(vintage_date)) |>
+  select(-vintage_date) |>
+  complete(
+    date = seq.Date(
+      min(final_ll$date),
+      max(final_ll$date),
+      by = "day"
+    ),
+    fill = list(qualitative_summary = NA)
+  ) |>
+  fill(everything(), .direction = "up") |>
+  mutate(qualitative_summary = factor(
+    qualitative_summary,
+    levels = c(
+      "Likely increasing", "Increasing",
+      "Stable", "Likely decreasing", "Decreasing"
+    )
+  )) |>
+  left_join(final_ll, by = c("date"))
+
+## Colors for nowcast categories
+brewer_cols <- RColorBrewer::brewer.pal(7, "RdBu")
+nowcast_cols <- c(
+  "Likely increasing" = brewer_cols[3],
+  "Increasing" = brewer_cols[2],
+  "Stable" = "grey70",
+  "Likely decreasing" = brewer_cols[5],
+  "Decreasing" = brewer_cols[6]
+)
+
+## Initial LL date to limit graph
+init_ll_date <- as.Date("2025-12-19")
+lookback_date <- init_ll_date - 30
+
+## Plot
+plot <- plot_data |>
+  filter(date >= lookback_date) |>
+  ggplot(aes(x = date, y = confirm)) +
+  geom_rect(
+    aes(
+      ymin = 0, ymax = max(confirm),
+      xmin = date, xmax = lead(date),
+      fill = qualitative_summary,
+      color = qualitative_summary
+    ),
+  ) +
+  geom_bar(stat = "identity", color = "black", fill = "black") +
+  labs(
+    x = "Date",
+    y = "'Final' Daily Reported Cases"
+  ) +
+  scale_fill_manual(name = "Rt", values = nowcast_cols) +
+  scale_color_manual(name = "Rt", values = nowcast_cols) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_text(size = 14, face = "bold"),
+    legend.text = element_text(size = 14),
+    axis.title = element_text(size = 18, face = "bold"),
+    axis.text = element_text(size = 18),
+    plot.title = element_text(size = 14, face = "bold")
+  ) +
+  geom_label(
+    aes(
+      x = as.Date("2025-12-06"), y = 18,
+      label = "Initial nowcast\n based on\n12/19 LL"
+    ),
+    size = 3
+  ) +
+  geom_vline(xintercept = as.Date("2025-12-19"), linetype = "dashed")
+
+
+ggsave(
+  file.path(out_dir, paste0(vint, "_scores_summary_plot.png")),
+  plot = plot,
+  width = 10, height = 6
+)
