@@ -4,6 +4,7 @@ library(rlang)
 library(dplyr)
 library(readr)
 library(yaml)
+library(writexl)
 
 # Check that EpiNow2 version is 1.8 or later
 if (packageVersion("EpiNow2") < "1.8.0") {
@@ -109,7 +110,15 @@ for (i in seq_along(nowcasts)) {
     ) |>
     select(vintage_date, summary_by_sample)
 
-  nowcast_summary[[i]] <- this_summary_by_sample
+  # Add qualitative summary of nowcast for the vintage to list for scoring table
+  qual_sum <- nowcast |>
+    summary() |>
+    filter(measure == "Expected change in reports") |>
+    pull(estimate)
+
+  this_summary <- cbind(this_summary_by_sample, tibble(qual_sum = !!qual_sum))
+
+  nowcast_summary[[i]] <- this_summary
 
   # Get cuml case counts at time of vintage
   this_temp_cuml_ll <- read_csv(file.path(folder, "rash_onset_counts.csv")) |>
@@ -174,23 +183,16 @@ obj <- as_forecast_sample(
   observed = "confirm",
   predicted = "value",
   sample_id = "sample"
-) |>
-  transform_forecasts(fun = log_shift, offset = 1, append = TRUE)
+)
 
 obj_quant <- obj |> as_forecast_quantile()
 
 ## Score forecasts using scoringutils
 
-ncast_scored_log <- score(obj) |>
-  filter(scale == "log") |>
-  summarize_scores(by = "vintage_date")
-
-ncast_scored_natural <- score(obj) |>
-  filter(scale == "natural") |>
+ncast_scored_continuous <- score(obj) |>
   summarize_scores(by = "vintage_date")
 
 ncast_scored_quant <- score(obj_quant) |>
-  filter(scale == "log") |>
   summarize_scores(by = "vintage_date")
 
 # -----------------------------------------------------------
@@ -202,7 +204,9 @@ final_ll <- read_csv(file.path(max(nowcasts), "rash_onset_counts.csv")) |>
   complete(
     date = seq.Date(min(date), max(as.Date(vint)), by = "day"),
     fill = list(confirm = 0)
-  ) |>
+  )
+
+final_ll_cuml_vints <- final_ll |>
   mutate(cuml_confirm = cumsum(confirm)) |>
   select(date, cuml_confirm) |>
   filter(date %in% incl_vints)
@@ -212,15 +216,82 @@ final_ll <- read_csv(file.path(max(nowcasts), "rash_onset_counts.csv")) |>
 # CREATE SUMMARY TABLE OF SCORES AND OUTPUT
 # ----------------------------------------------------------
 summary <- tibble(
-  vintage_date = ncast_scored_log$vintage_date,
+  vintage_date = ncast_scored_continuous$vintage_date,
   cuml_ncast = nowcast_summary_table$summary_by_sample,
   cuml_temp_ll = all_temp_cuml_ll$cuml_confirm,
-  cuml_ll = final_ll$cuml_confirm,
-  crps = round(ncast_scored_log$crps, 3),
+  cuml_ll = final_ll_cuml_vints$cuml_confirm,
   wis = round(ncast_scored_quant$wis, 3),
+  underprediction = round(ncast_scored_quant$underprediction, 3),
+  overprediction = round(ncast_scored_quant$overprediction, 3),
+  dispersion = round(ncast_scored_quant$dispersion, 3),
   coverage_50 = round(ncast_scored_quant$interval_coverage_50, 3),
   coverage_90 = round(ncast_scored_quant$interval_coverage_90, 3),
-  ae_median = round(ncast_scored_natural$ae_median, 1)
+  ae_median = round(ncast_scored_quant$ae_median, 1),
+  qualitative_summary = nowcast_summary_table$qual_sum
 )
 
-write_csv(summary, file.path(out_dir, "scores_summary.csv"))
+file_name <- file.path(out_dir, paste0(vint, "_scores_summary.xlsx"))
+write_xlsx(summary, file_name)
+
+
+# --------------------------------------------------------------
+# PLOT SCORES OVER TIME WITH FINAL LL - IN PROGRESS, NOT FINALIZED
+# --------------------------------------------------------------
+plot_data <- summary |>
+  select(vintage_date, qualitative_summary) |>
+  mutate(date = as.Date(vintage_date)) |>
+  select(-vintage_date) |>
+  complete(
+    date = seq.Date(
+      min(final_ll$date),
+      max(final_ll$date),
+      by = "day"
+    ),
+    fill = list(qualitative_summary = NA)
+  ) |>
+  fill(everything(), .direction = "up") |>
+  mutate(qualitative_summary = factor(
+    qualitative_summary,
+    levels = c(
+      "Likely increasing", "Increasing",
+      "Stable", "Likely decreasing", "Decreasing"
+    )
+  )) |>
+  left_join(final_ll, by = c("date"))
+
+plot_data |>
+  ggplot(aes(x = date, y = confirm)) +
+  geom_rect(
+    aes(
+      ymin = 0, ymax = max(confirm),
+      xmin = date, xmax = lead(date),
+      fill = qualitative_summary,
+      color = qualitative_summary
+    ),
+  ) +
+  geom_bar(stat = "identity", color = "black", fill = "black") +
+  labs(
+    x = "Date",
+    y = paste0("Daily Reported Cases as of ", vint)
+  ) +
+  scale_fill_manual(name = "Rt", values = c(
+    "Likely increasing" = "#76a1af",
+    "Increasing" = "#1d7fa0",
+    "Stable" = "#c9c4c4",
+    "Likely decreasing" = "#a0a0a0",
+    "Decreasing" = "#484747"
+  )) +
+  scale_color_manual(name = "Rt", values = c(
+    "Likely increasing" = "#76a1af",
+    "Increasing" = "#1d7fa0",
+    "Stable" = "#c9c4c4",
+    "Likely decreasing" = "#a0a0a0",
+    "Decreasing" = "#484747"
+  )) +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+
+ggsave(
+  file.path(out_dir, paste0(vint, "_scores_summary_plot.png")),
+  width = 10, height = 6
+)
