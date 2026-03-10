@@ -5,10 +5,7 @@ OUTDIR := output/rt_analysis_$(DATE)_$(DELAY_TYPE)_$(STATE)
 LOGFILE := $(OUTDIR)/build.log
 
 
-all: prepare_outdir
-	@echo "Logging all output to $(LOGFILE)"
-	@$(MAKE) run_scripts run_state_scripts 2>&1 | tee -a $(LOGFILE)
-	@echo "Build complete. Log saved to $(LOGFILE)"
+all: prepare_outdir run_scripts run_state_scripts
 
 prepare_outdir:
 	mkdir -p $(OUTDIR)

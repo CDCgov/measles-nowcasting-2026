@@ -5,7 +5,7 @@ library(yaml)
 # =========================================================================
 # BUILD MEASLES OUTBREAK LINELISTS (FOR DEMO PURPOSES)
 # =========================================================================
-config_path <- file.path("scripts", "example", "example_config.yaml")
+config_path <- file.path("input", "example_config.yaml")
 cfg <- read_yaml(config_path)
 
 set.seed(cfg$seed)

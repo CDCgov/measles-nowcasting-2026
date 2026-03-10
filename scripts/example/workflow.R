@@ -22,7 +22,7 @@ library(scoringutils)
 # ============================================================================
 # LOAD GERMANY MEASLES DATA
 # ============================================================================
-config_path <- file.path("scripts", "example", "example_config.yaml")
+config_path <- file.path("input", "example_config.yaml")
 cfg <- read_yaml(config_path)
 
 set.seed(cfg$seed)
@@ -171,7 +171,10 @@ vintage_results_df |>
     y = "Cumulative cases"
   ) +
   theme_minimal(base_size = 18) +
-  theme(legend.position = "none")
+  theme(
+    legend.position = "none",
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
 
 
 # =========================================================================
