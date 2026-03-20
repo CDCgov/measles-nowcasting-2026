@@ -12,6 +12,7 @@
 *.rds
 
 /output
+/archive
 
 # Documents
 *.doc

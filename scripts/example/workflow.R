@@ -56,7 +56,7 @@ final_counts <- linelist |>
   mutate(cumulative_confirm = cumsum(confirm))
 
 # Plot outbreak curve with cutoff dates
-colors <- scales::hue_pal()(length(linelist_paths))
+colors <- scales::hue_pal()(length(cfg$cutoffs))
 
 linelist |>
   count(rash_date, name = "confirm") |>
@@ -78,6 +78,8 @@ linelist |>
 # =========================================================================
 # FIT REPORTING DELAY DISTRIBUTION
 # =========================================================================
+# 9 is the maximum observed delay in the example linelists provided
+# For real data, consider the appropriate maximum delay for your context.
 all_delays <- 1:9
 delay_days <- as.integer(linelist$report_date - linelist$rash_date)
 tab <- table(factor(delay_days, levels = all_delays))
@@ -131,7 +133,8 @@ vintage_results <- map(
     inc_per_dist = inc_per_dist,
     reporting_delay = reporting_delay,
     stan_specs = stan_specs,
-    outbreak_start = outbreak_start
+    outbreak_start = outbreak_start,
+    save_model_fits = TRUE
   )
 )
 

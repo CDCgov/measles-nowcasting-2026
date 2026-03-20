@@ -63,6 +63,7 @@ library(knitr)
 library(DT)
 library(EpiNow2)
 library(ggplot2)
+library(ggthemes)
 library(lubridate)
 library(scales)
 library(kableExtra)
@@ -360,7 +361,7 @@ plotting_dates |>
   ) +
   ggthemes::theme_clean() +
   labs(
-    title = "Nowcasts (dashed) with 50% range vs vintaged data (color) and most recent data (black)",
+    title = "Nowcasts (dashed) with 50% range vs vintage data (color) and most recent data (black)",
     color = "Vintage Date",
     fill = "Vintage Date",
     x = "Date of rash onset",
@@ -410,96 +411,104 @@ kable(tbl_cumulative) %>%
 
 ### Incident cases
 
-
-```{r, fig.cap = "Validation of daily incidence nowcast (teal dotted line) using an older line list (teal solid line) against the most recent line list (black solid line). The 90% credible  interval for reported cases are also shown.", fig.height=6}
-plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
-prelim_vintage <- as.Date(vintages[length(vintages) - 4]) # nolint
-
-old_data <- vintage_results |> filter(vintage_date == prelim_vintage)
-new_data <- vintage_results |> filter(vintage_date == analysis_date)
+Here we compare modeled nowcasted incident cases from an older line list to the most recent line list (not shown until a number of line lists have been received).
 
 
-label_old <- format(prelim_vintage, "%B %d")
-label_new <- format(as.Date(analysis_date), "%B %d")
+```{r, fig.cap = "Validation of daily incidence nowcast (teal dotted line) using an older line list (teal solid line) against the most recent line list (black solid line). The 90% credible interval for reported cases is also shown.", fig.height=6}
+# number of vintages ago to compare new reports to
+old_vintage_n <- 4 # comparing new data to model results 4 vintages ago
 
-# max date of non zero rash onset in old_data
-line_date <- old_data |>
-  filter(confirm_temp > 0) |>
-  summarize(max_date = max(date)) |>
-  pull(max_date)
+if (length(vintages) >= (old_vintage_n + 1)) {
+  plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
+  prelim_vintage <- as.Date(vintages[length(vintages) - old_vintage_n]) # nolint
 
-col1 <- "#0d1a43"
-col2 <- "#059896"
-color_values <- setNames(c(col2, col1), c(label_old, label_new))
-
-# plot validation
-p <- ggplot() +
-  geom_ribbon(
-    data = old_data,
-    aes(
-      x = date,
-      ymin = lower_90,
-      ymax = upper_90,
-      fill = "90% credible interval"
-    ),
-    linetype = 0,
-    alpha = 0.15
-  ) +
-  geom_line(
-    data = old_data,
-    aes(
-      y = median,
-      x = date,
-      linetype = "Estimated cases (median)"
-    ),
-    color = col2, linewidth = 1.05
-  ) +
-  geom_line(
-    data = new_data,
-    aes(y = confirm, x = date, color = label_new),
-  ) +
-  geom_line(
-    data = old_data,
-    aes(y = confirm_temp, x = date, color = label_old),
-  ) +
-  geom_vline(
-    xintercept = as.Date(line_date),
-    linetype = "dotted", color = "maroon"
-  ) +
-  scale_color_manual(name = "Report date", values = color_values) +
-  scale_fill_manual(
-    name = "",
-    values = c(
-      "90% credible interval" = col2
-    )
-  ) +
-  scale_linetype_manual(
-    name = "Nowcast",
-    values = c(
-      "Estimated cases (median)" = "dotted"
-    )
-  ) +
-  labs(x = "Date of rash onset", y = "Number of cases\n with rash onset", ) +
-  theme_minimal() +
-  theme(
-    axis.title = element_text(size = 20, face = "bold"),
-    axis.text = element_text(size = 18),
-    strip.text = element_text(size = 20),
-    legend.text = element_text(size = 20),
-    legend.title = element_text(size = 20, face = "bold")
-  ) +
-  guides(
-    color = guide_legend(order = 1),
-    shape = "none",
-    # Hide shape legend since it's handled by color
-    fill = guide_legend(order = 2),
-    linetype = guide_legend(order = 2) # Same order as fill to group them
-  ) +
-  xlim(plot_date, as.Date(line_date)) +
-  ylim(0, 100)
+  old_data <- vintage_results |> filter(vintage_date == prelim_vintage)
+  new_data <- vintage_results |> filter(vintage_date == analysis_date)
 
 
-p
+  label_old <- format(prelim_vintage, "%B %d")
+  label_new <- format(as.Date(analysis_date), "%B %d")
+
+  # max date of non zero rash onset in old_data
+  line_date <- old_data |>
+    filter(confirm_temp > 0) |>
+    summarize(max_date = max(date)) |>
+    pull(max_date)
+
+  col1 <- "#0d1a43"
+  col2 <- "#059896"
+  color_values <- setNames(c(col2, col1), c(label_old, label_new))
+
+  # plot validation
+  p <- ggplot() +
+    geom_ribbon(
+      data = old_data,
+      aes(
+        x = date,
+        ymin = lower_90,
+        ymax = upper_90,
+        fill = "90% credible interval"
+      ),
+      linetype = 0,
+      alpha = 0.15
+    ) +
+    geom_line(
+      data = old_data,
+      aes(
+        y = median,
+        x = date,
+        linetype = "Estimated cases (median)"
+      ),
+      color = col2, linewidth = 1.05
+    ) +
+    geom_line(
+      data = new_data,
+      aes(y = confirm, x = date, color = label_new),
+    ) +
+    geom_line(
+      data = old_data,
+      aes(y = confirm_temp, x = date, color = label_old),
+    ) +
+    geom_vline(
+      xintercept = as.Date(line_date),
+      linetype = "dotted", color = "maroon"
+    ) +
+    scale_color_manual(name = "Report date", values = color_values) +
+    scale_fill_manual(
+      name = "",
+      values = c(
+        "90% credible interval" = col2
+      )
+    ) +
+    scale_linetype_manual(
+      name = "Nowcast",
+      values = c(
+        "Estimated cases (median)" = "dotted"
+      )
+    ) +
+    labs(x = "Date of rash onset", y = "Number of cases\n with rash onset", ) +
+    theme_minimal() +
+    theme(
+      axis.title = element_text(size = 20, face = "bold"),
+      axis.text = element_text(size = 18),
+      strip.text = element_text(size = 20),
+      legend.text = element_text(size = 20),
+      legend.title = element_text(size = 20, face = "bold")
+    ) +
+    guides(
+      color = guide_legend(order = 1),
+      shape = "none",
+      # Hide shape legend since it's handled by color
+      fill = guide_legend(order = 2),
+      linetype = guide_legend(order = 2) # Same order as fill to group them
+    ) +
+    xlim(plot_date, as.Date(line_date)) +
+    ylim(0, 100)
+
+  p
+} else {
+  cat("Not enough vintages to produce incidence validation plot.")
+}
 ```
 
 

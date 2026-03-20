@@ -40,5 +40,6 @@ outbreak_start <- min(linelist$rash_date, na.rm = TRUE)
 measlesnowcast::prepare_example_linelists(
   linelist = linelist,
   cutoffs = cfg$cutoffs,
+  sample_prop = cfg$sample_prop,
   save_dir = "input"
 )

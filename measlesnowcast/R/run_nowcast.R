@@ -60,8 +60,8 @@ run_nowcast <- function(
     delays = inc_per_dist,
     rt = rt_opts(
       LogNormal(
-        mean = 1.0,
-        sd = 1.5
+        mean = cfg$rt_prior_mean,
+        sd = cfg$rt_prior_sd
       ),
       rw = 1
     ),

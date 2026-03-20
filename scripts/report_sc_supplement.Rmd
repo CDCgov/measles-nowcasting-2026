@@ -32,7 +32,7 @@ This report uses alternate nowcast results generated using the `diseasenowcastin
 The nowcast uses a disease-agnostic auto-regressive model to estimate the number of measles cases by date of symptom onset.
 
 The method handles accounting for reporting delays through internal analysis of data rather than relying
-on user-specifed delay distributions (as in the main nowcast). All reports with negative delays (i.e., reports made before symptom onset)
+on user-specified delay distributions (as in the main nowcast). All reports with negative delays (i.e., reports made before symptom onset)
 are treated as having a zero-day delay.
 
 ## Summary of Cumulative Nowcast Results

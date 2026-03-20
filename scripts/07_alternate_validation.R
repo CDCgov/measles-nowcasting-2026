@@ -1,11 +1,12 @@
+# ============================================================================
+# ALTERNATE NOWCAST VALIDATION
+# Compares alternate nowcast results against reported cases using vintage data.
+# Not run as part of default pipeline.
+# ============================================================================
 library(yaml)
 library(dplyr)
 library(ggplot2)
 
-# ============================================================================
-# ALTERNATE NOWCAST VALIDATION
-# Compares alternate nowcast results against reported cases using vintage data.
-# ============================================================================
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
 config <- read_yaml(file.path(out_dir, "config.yaml"))
 

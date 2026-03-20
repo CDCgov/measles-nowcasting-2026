@@ -19,7 +19,11 @@ if (!config$reporting_delay_type %in% c("fit", "data", "manual")) {
 }
 
 if (!config$state %in% c("TX", "NM", "SC")) {
-  stop("State must be: TX, NM, or SC. Current state: ", config$state)
+  message(
+    "Pipeline current designed for: TX, NM, or SC. Current state: ",
+    config$state, ". User should ensure pipeline is
+     set up correctly for this state."
+  )
 }
 
 # Initialize delay_data
@@ -67,7 +71,9 @@ if (config$state == "TX") {
       delay >= 0, !is.na(delay)
     )
 
-  # Correcting index day for delays
+  # Only if specified in the config, correct index day for delays
+  # This is intended to shorten median delays when delays are long and
+  # there is evidence of index day misclassification
   if (config$correct_index_day) {
     delay_data <- delay_data |>
       mutate(delay = ifelse(delay == 1, 2, delay)) |>

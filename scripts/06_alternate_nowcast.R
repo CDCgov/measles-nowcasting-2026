@@ -1,4 +1,17 @@
 # ============================================================================
+# This script runs an alternative nowcast model using the diseasenowcasting
+# package. It is optional and not part of the default pipeline run.
+#
+# Purpose:
+# - Provide a secondary nowcast approach that uses less epidemiologic
+#   information than the EpiNow2 workflow.
+# - Produce nowcast estimates of incidence only.
+#
+# Limitation:
+# - This model does not estimate Rt.
+# ============================================================================
+
+# ============================================================================
 # LOAD LIBRARIES
 # ============================================================================
 
