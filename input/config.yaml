@@ -1,7 +1,7 @@
 state: "SC"                 # state to model
 linelist_file_name: "SC measles LL_"
-date: "2026-03-10"          # date of linelist
-delay_dataset: "2026-03-10" # dataset to use to filter delays from
+date: "2026-03-13"          # date of linelist
+delay_dataset: "2026-03-13" # dataset to use to filter delays from
 start_date: "2025-09-01"    # start date of inclusion for modeling
 alt_nowcast_mode: "full"    # "testing" or "full" for alternate nowcast (full is very slow but more accurate)
 gt_mode: 11.7               # mode for gamma distribution of generation time
