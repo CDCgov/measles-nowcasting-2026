@@ -17,7 +17,7 @@ Imports:
     diseasenowcasting,
     DT,
     epidist,
-    EpiNow2 (> 1.8.0),
+    EpiNow2 (>= 1.8.0),
     ggplot2,
     ggthemes,
     ggpubr,
