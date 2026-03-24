@@ -18,9 +18,9 @@ Users can change the parameter values for the generation time in the config (`in
 
 ### Incubation period
 
-Prodromal symptoms occur approximately 7–10 days after exposure, and the delay from exposure to rash onset is usually about 10–14 days (with a range of 7 to 21 days), see https://www.cdc.gov/han/2025/han00522.html
+The incubation period for measles, from exposure to fever, is usually about 7–10 days, and from exposure to rash onset is usually about 10–14 days (with a range of 7 to 21 days). Since the CDC line list variable is called `rash onset date`, we use a gamma distribution with a mean of 10 and a variance of 9 days.
 
-Since the CDC line list variable is called `rash onset date`, we lean towards the end of the exposure to prodromal symptoms delay and the beginning of the exposure to rash delay (assuming situational awareness outbreak, people may notice symptoms at the beginning of rash onset occurrence). Specifically, we use a gamma distribution with a mean of 10 and a variance of 9 days.
+See: https://www.cdc.gov/han/2025/han00522.html
 
 Users can change the parameter values for the incubation period in the config (`input/config.yaml`).
 
