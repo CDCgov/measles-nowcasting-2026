@@ -2,7 +2,7 @@
 
 ## Delay distributions
 
-Nowcasting models correct provisional data for reporting delays. EpiNow jointly estimates the effective reproduction number $R_t$ over time and requires defining three delay distributions:
+Nowcasting models adjust provisional data for reporting delays. EpiNow2 jointly estimates the effective reproduction number $R_t$ over time and requires defining three delay distributions:
 
 * generation time: infection to infection
 * incubation period: exposure to rash onset
@@ -12,7 +12,7 @@ Nowcasting models correct provisional data for reporting delays. EpiNow jointly 
 
 For the generation time distribution `gt`, we use a gamma distribution with the mean 11.7 days and variance 9.0 days (the average of two previously reported estimates).
 
-See: https://pmc.ncbi.nlm.nih.gov/articles/PMC6198657/
+See: https://pubmed.ncbi.nlm.nih.gov/21704640/
 
 Users can change the parameter values for the generation time in the config (`input/config.yaml`).
 
@@ -45,9 +45,9 @@ We use the `EpiNow2` package to estimate $R_t$ using the `epinow` function. This
 
 If there is data on the ascertainment rate, change the reporting prior and standard deviation in `input/config.yaml`. See EpiNow2 [documentation](https://epiforecasts.io/EpiNow2/articles/prior_choice_guide.html) for more detailed information on setting priors and parameters related to the $R_t$ specification.
 
-## Daily Random Walk (SC)
+## Daily Random Walk (South Carolina)
 
-We use a **daily random walk** approach for $R_t$ estimation in our pipeline. This allows $R_t$ to vary smoothly over time, capturing the temporal dynamics of transmission during the outbreak. The daily random walk specification uses a random walk with daily variation to model changes in $R_t$, which is appropriate for measles outbreaks where transmission dynamics can change rapidly. For SC, we used a prior distribution for $R_t$ with a mean of 1.5 and standard deviation of 0.75.
+We use a **daily random walk** approach for $R_t$ estimation in our pipeline. This allows $R_t$ to vary smoothly over time, capturing the temporal dynamics of transmission during the outbreak. The daily random walk specification uses a random walk with daily variation to model changes in $R_t$, which is appropriate for measles outbreaks where transmission dynamics can change rapidly. For South Carolina, we used a prior distribution for $R_t$ with a mean of 1.5 and standard deviation of 0.75.
 
 We recommend exploring different options and prior distributions for other outbreaks.
 

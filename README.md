@@ -27,7 +27,7 @@ This repo contains scripts for producing nowcasts of cases and $R_t$ for measles
 
 ### Running the example using historic outbreak data
 
-The repo includes a lightweight demo reproducing the workflow using data from [an outbreak of measles in Germany in 1861](https://github.com/reconverse/outbreaks). Example data from this outbreak are included in `input/` and represent ideal file structure for running a nowcasting pipeline.
+The repo includes a lightweight demo reproducing the workflow using data from [an outbreak of measles in Germany in 1861](https://github.com/reconverse/outbreaks). Example data from this outbreak are included in `input/` and represent the ideal file structure for running a nowcasting pipeline.
 
 To run the example:
 
