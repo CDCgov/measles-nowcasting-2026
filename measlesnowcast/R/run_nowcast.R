@@ -107,7 +107,10 @@ run_nowcast <- function(
   # Get cumulative nowcast results for the vintage
   samples <- fit |>
     get_samples() |>
-    filter(variable == "reported_cases", type != "forecast") |>
+    filter(
+      variable == "reported_cases",
+      type == "estimate based on partial data"
+    ) |>
     mutate(vintage_date = !!cutoff_date)
 
 
