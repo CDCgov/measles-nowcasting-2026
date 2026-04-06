@@ -2,9 +2,12 @@ library(scoringutils)
 library(EpiNow2)
 library(rlang)
 library(dplyr)
+library(tidyr)
 library(readr)
 library(yaml)
 library(writexl)
+library(ggplot2)
+library(RColorBrewer)
 
 # Check that EpiNow2 version is 1.8 or later
 if (packageVersion("EpiNow2") < "1.8.0") {
@@ -93,17 +96,24 @@ for (i in seq_along(nowcasts)) {
     reframe(
       median = median(cuml_cases),
       lower_50 = quantile(cuml_cases, 0.25),
-      upper_50 = quantile(cuml_cases, 0.75)
+      upper_50 = quantile(cuml_cases, 0.75),
+      lower_90 = quantile(cuml_cases, 0.05),
+      upper_90 = quantile(cuml_cases, 0.95)
     ) |>
     mutate(vintage_date = !!vintage_date) |>
     mutate(
-      summary_by_sample = paste0(
+      summary_by_sample_50 = paste0(
         round(median), " (",
         round(lower_50), " - ",
         round(upper_50), ")"
+      ),
+      summary_by_sample_90 = paste0(
+        round(median), " (",
+        round(lower_90), " - ",
+        round(upper_90), ")"
       )
     ) |>
-    select(vintage_date, summary_by_sample)
+    select(vintage_date, median, summary_by_sample_50, summary_by_sample_90)
 
   # Add qualitative summary of nowcast for the vintage to list for scoring table
   qual_sum <- nowcast |>
@@ -126,16 +136,21 @@ for (i in seq_along(nowcasts)) {
   temp_cuml_ll[[i]] <- this_temp_cuml_ll
 }
 
-## Combine nowcast samples and add comparison LL for scoring
+# ----------------------------------------------------------------
+# COMBINE RESULTS AND ADD FINAL LL FOR SCORING
+# ----------------------------------------------------------------
+
+## Get Final LL
 latest_folder <- max(nowcasts)
 ll <- read_csv(file.path(latest_folder, "rash_onset_counts.csv")) |>
   mutate(date = as.Date(date))
 
+## Bind Samples
 all_samples <- bind_rows(samples_list) |>
   left_join(ll, by = "date") |>
   select(-strat)
 
-## Combine nowcast summaries
+## Bind nowcast summaries
 nowcast_summary_table <- bind_rows(nowcast_summary)
 
 ## Track cuml LL at time of vintage for scoring table
@@ -146,32 +161,27 @@ incl_vints <- all_temp_cuml_ll |>
   distinct(vintage_date) |>
   pull()
 
-cuml_ll_final <- ll |>
+## Get final cuml LL values for each vintage date
+## use complete function in case final day with cases
+## is earlier than final vintage date
+final_ll <- ll |>
+  mutate(date = as.Date(date)) |>
+  complete(
+    date = seq.Date(min(date), max(as.Date(vint)), by = "day"),
+    fill = list(confirm = 0)
+  )
+cuml_ll_final <- final_ll |>
   mutate(cuml_confirm = cumsum(confirm)) |>
   filter(date %in% incl_vints) |>
   select(date, cuml_confirm) |>
   rename(vintage_date = date)
 
-## If the vintage date is not in the cumulative ll,
-## add it with the final cumulative count at that vintage
-## E.g. if the vintage is 2026-01-23, but the cuml ll only has counts up to
-## 2026-01-22, add a row for 2026-01-23 with the cuml count from 2026-01-22
-missing_vints <- setdiff(vint, incl_vints)
-if (!vint %in% unique(cuml_ll_final$vintage_date)) {
-  final_cuml <- ll |>
-    mutate(cuml_confirm = cumsum(confirm)) |>
-    slice_tail() |>
-    pull(cuml_confirm)
-
-  cuml_ll_final <- rbind(
-    cuml_ll_final,
-    tibble(vintage_date = !!vint, cuml_confirm = final_cuml)
-  )
-}
-
 # ---------------------------------------------------------
 # CREATE FORECAST OBJECT FOR SCORINGUTILS, SCORE, SUMMARIZE
 # ----------------------------------------------------------
+## We previously gathered samples instead of quantiles to maximize
+## scoring flexibility, but ultimately decided will only use the quantiles
+## for scoring (i.e. WIS over CRPS)
 obj <- as_forecast_sample(
   all_samples,
   forecast_unit = c("vintage_date", "date"),
@@ -180,48 +190,42 @@ obj <- as_forecast_sample(
   sample_id = "sample"
 )
 
+## Convert to forecast quantile object
 obj_quant <- obj |> as_forecast_quantile()
 
 ## Score forecasts using scoringutils
-
-ncast_scored_continuous <- score(obj) |>
-  summarize_scores(by = "vintage_date")
-
 ncast_scored_quant <- score(obj_quant) |>
   summarize_scores(by = "vintage_date")
 
 # -----------------------------------------------------------
-# GET FINAL LL FOR COMPARISON WITH NOWCASTS
+# GET RELATIVE PERFORMANCE
 # -----------------------------------------------------------
+cuml_vec <- cuml_ll_final$cuml_confirm
 
-final_ll <- read_csv(file.path(max(nowcasts), "rash_onset_counts.csv")) |>
-  mutate(date = as.Date(date)) |>
-  complete(
-    date = seq.Date(min(date), max(as.Date(vint)), by = "day"),
-    fill = list(confirm = 0)
-  )
+## Distance from final cuml value
+temp_diff <- abs((cuml_vec - all_temp_cuml_ll$cuml_confirm) / cuml_vec)
+ncast_diff <- abs((cuml_vec - nowcast_summary_table$median) / cuml_vec)
 
-final_ll_cuml_vints <- final_ll |>
-  mutate(cuml_confirm = cumsum(confirm)) |>
-  select(date, cuml_confirm) |>
-  filter(date %in% incl_vints)
-
+## Improvement (if temp closer to final, ncast improvment is negative)
+ncast_rel_improvement <- temp_diff - ncast_diff
 
 # ----------------------------------------------------------
 # CREATE SUMMARY TABLE OF SCORES AND OUTPUT
 # ----------------------------------------------------------
 summary <- tibble(
-  vintage_date = ncast_scored_continuous$vintage_date,
-  cuml_ncast = nowcast_summary_table$summary_by_sample,
+  vintage_date = ncast_scored_quant$vintage_date,
+  cuml_ncast_50 = nowcast_summary_table$summary_by_sample_50,
+  cuml_ncast_90 = nowcast_summary_table$summary_by_sample_90,
   cuml_temp_ll = all_temp_cuml_ll$cuml_confirm,
-  cuml_ll = final_ll_cuml_vints$cuml_confirm,
+  cuml_ll = cuml_ll_final$cuml_confirm,
   wis = round(ncast_scored_quant$wis, 3),
   underprediction = round(ncast_scored_quant$underprediction, 3),
   overprediction = round(ncast_scored_quant$overprediction, 3),
   dispersion = round(ncast_scored_quant$dispersion, 3),
   coverage_50 = round(ncast_scored_quant$interval_coverage_50, 3),
   coverage_90 = round(ncast_scored_quant$interval_coverage_90, 3),
-  ae_median = round(ncast_scored_quant$ae_median, 1),
+  prop_temp_in_confirm = round(cuml_temp_ll / cuml_ll, 3) * 100,
+  ncast_improvement = round(ncast_rel_improvement, 3) * 100,
   qualitative_summary = nowcast_summary_table$qual_sum
 )
 
@@ -230,10 +234,10 @@ write_xlsx(summary, file_name)
 
 
 # --------------------------------------------------------------
-# PLOT SCORES OVER TIME WITH FINAL LL - IN PROGRESS, NOT FINALIZED
+# EXPORT DATA FOR MMWR PLOT, DRAFT PLOT HERE
 # --------------------------------------------------------------
 
-# Gather data
+## Gather data
 plot_data <- summary |>
   select(vintage_date, qualitative_summary) |>
   mutate(date = as.Date(vintage_date)) |>
@@ -257,7 +261,7 @@ plot_data <- summary |>
   left_join(final_ll, by = c("date"))
 
 ## Colors for nowcast categories
-brewer_cols <- RColorBrewer::brewer.pal(7, "RdBu")
+brewer_cols <- brewer.pal(7, "RdBu")
 nowcast_cols <- c(
   "Likely increasing" = brewer_cols[3],
   "Increasing" = brewer_cols[2],
@@ -312,4 +316,24 @@ ggsave(
   file.path(out_dir, paste0(vint, "_scores_summary_plot.png")),
   plot = plot,
   width = 10, height = 6
+)
+
+## Plot data for MMWR
+## Need to make the Rt summaries binary columns
+## Make binary column for initial LL date
+## Include full date range
+
+mmwr_data <- plot_data |>
+  rename(`Daily Confirmed Cases` = confirm) |>
+  mutate(present = 1) |>
+  pivot_wider(
+    names_from = qualitative_summary,
+    values_from = present,
+    values_fill = 0
+  ) |>
+  mutate(first_ll = ifelse(date == init_ll_date, 1, NA))
+
+write_xlsx(
+  mmwr_data,
+  file.path(out_dir, paste0(vint, "_mmwr_scores_plot_data.xlsx"))
 )
