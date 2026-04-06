@@ -135,19 +135,37 @@ if (config$state == "NM") {
 if (config$state == "SC") {
   cat("Processing South Carolina delay data...\n")
 
-  # Load linelist from 01_clean_linelists.R
-  clean_sc <- read_csv(file.path(out_dir, "cleaned_linelists.csv"))
+  delay_date_char <- format(as.Date(config$delay_dataset), "%m%d%y")
+
+
+  # Load SC delay dataset from input/
+  recent_sc_raw <- list.files(
+    path = "input",
+    pattern = paste0(config$linelist_file_name, delay_date_char),
+    full.names = TRUE
+  )
+
+  if (length(recent_sc_raw) != 1) {
+    stop("Expected 1 SC dataset, found ", length(recent_sc_raw))
+  }
+
+  raw_sc <- read_xlsx(recent_sc_raw)
+
+  clean_sc <- raw_sc |>
+    mutate(
+      rash_date = as.Date(`Rash Onset Date`),
+      cdc_entry_date = as.Date(`Event Date`)
+    ) |>
+    select(rash_date, cdc_entry_date) |>
+    filter(rash_date >= as.Date(config$start_date)) |>
+    mutate(state = "SC")
 
   delay_data <- clean_sc |>
-    mutate(
-      cdc_entry_date = event_date,
-      delay_negs = as.numeric(cdc_entry_date - rash_date),
-      delay = ifelse(delay_negs < 0, NA, delay_negs)
-    )
+    mutate(delay = as.numeric(cdc_entry_date - rash_date))
 
-  # Raw delays plot (for SC)
+  # Raw delays plot (including negatives, for SC)
   p2 <- delay_data |>
-    ggplot(aes(x = delay_negs)) +
+    ggplot(aes(x = delay)) +
     geom_histogram(binwidth = 1, fill = "blue", color = "black") +
     labs(
       title = paste("Raw reporting delay -", config$state),
@@ -165,7 +183,7 @@ if (config$state == "SC") {
   )
 
   delay_data <- delay_data |>
-    filter(!is.na(delay))
+    filter(delay >= 0, !is.na(delay))
 
   # Correcting index day for delays
   if (config$correct_index_day) {
@@ -208,63 +226,26 @@ ggsave(
   plot = p1, width = 7, height = 5
 )
 
-# State-specific temporal analysis (for TX and NM)
-if (config$state %in% c("TX", "NM")) {
-  # Before/after April 1st analysis
-  a <- delay_data |>
-    filter(cdc_entry_date < "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = paste("DB entry before Apr 01, 2025 -", config$state),
-      x = "Delay between rash onset and CDC DB Entry",
-      y = "Frequency"
-    ) +
-    theme_minimal()
+# Temporal analysis: delay by month of rash onset
+delay_by_month <- delay_data |>
+  mutate(rash_month = floor_date(rash_date, "month")) |>
+  ggplot(aes(x = delay)) +
+  geom_histogram(binwidth = 1, fill = "blue", color = "black") +
+  facet_wrap(~ format(rash_month, "%Y-%m"), scales = "free_y") +
+  labs(
+    title = paste("Reporting delay by month of rash onset -", config$state),
+    x = "Delay (days)",
+    y = "Frequency"
+  ) +
+  theme_minimal()
 
-  b <- delay_data |>
-    filter(cdc_entry_date >= "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = paste("DB entry after Apr 01, 2025 -", config$state),
-      x = "Delay rash onset + DB Entry",
-      y = "Frequency"
-    ) +
-    theme_minimal()
-
-  c <- delay_data |>
-    filter(rash_date < "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = paste("Rash onset before Apr 01, 2025 -", config$state),
-      x = "Delay rash onset + DB Entry",
-      y = "Frequency"
-    ) +
-    theme_minimal()
-
-  d <- delay_data |>
-    filter(rash_date >= "2025-04-01") |>
-    ggplot(aes(x = delay)) +
-    geom_histogram(binwidth = 1, fill = "blue", color = "black") +
-    labs(
-      title = paste("Rash onset after Apr 01, 2025 -", config$state),
-      x = "Delay rash onset + DB Entry",
-      y = "Frequency"
-    ) +
-    theme_minimal()
-
-  delay_time <- gridExtra::grid.arrange(a, b, c, d)
-
-  ggsave(
-    file.path(
-      out_dir,
-      paste0("reporting_delay_temporal_", config$state, ".png")
-    ),
-    plot = delay_time, width = 10, height = 8
-  )
-}
+ggsave(
+  file.path(
+    out_dir,
+    paste0("reporting_delay_by_month_", config$state, ".png")
+  ),
+  plot = delay_by_month, width = 12, height = 8
+)
 
 # ============================================================================
 # DELAY DISTRIBUTION FITTING
