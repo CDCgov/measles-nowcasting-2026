@@ -37,6 +37,16 @@ linelist <- read.csv(
     report_date = as.Date(report_date)
   )
 
+linelist |>
+  mutate(reporting_delay = as.integer(report_date - rash_date)) |>
+  ggplot(aes(reporting_delay)) +
+  geom_histogram(binwidth = 1) +
+  labs(
+    x = "Reporting delay (from rash onset to report, days)",
+    y = "Number of cases"
+  ) +
+  theme_minimal(base_size = 18)
+
 outbreak_start <- min(linelist$rash_date, na.rm = TRUE)
 
 linelist_paths <- sort(list.files(
@@ -78,14 +88,15 @@ linelist |>
 # =========================================================================
 # FIT REPORTING DELAY DISTRIBUTION
 # =========================================================================
-# 9 is the maximum observed delay in the example linelists provided
 # For real data, consider the appropriate maximum delay for your context.
-all_delays <- 1:9
+all_delays <- seq_len(cfg$delay_max_days)
 delay_days <- as.integer(linelist$report_date - linelist$rash_date)
 tab <- table(factor(delay_days, levels = all_delays))
 pmf <- as.numeric(tab) / sum(tab)
 
-reporting_delay <- trunc_opts(dist = NonParametric(pmf))
+reporting_delay <- trunc_opts(dist = NonParametric(pmf,
+  max = cfg$delay_max_days
+))
 
 # ============================================================================
 # MODEL OPTIONS
@@ -124,6 +135,12 @@ stan_specs <- stan_opts(
 # RUN MODEL AND EXTRACT DATA
 # =========================================================================
 # Run nowcast on each linelist. Heads up, this takes a few minutes.
+# Console messages appear with low case counts and long reporting delays
+# but the model will still run and give reasonable estimates.
+# For real data, you should carefully consider the appropriate delay
+# distributions and sampling settings for your context.
+# See https://epiforecasts.io/EpiNow2/stan/topics.html for more
+# on model diagnostics and troubleshooting.
 vintage_results <- map(
   linelist_paths,
   ~ run_nowcast(
@@ -146,7 +163,8 @@ vintage_results_df <- bind_rows(lapply(vintage_results, `[[`, "summary")) |>
   select(
     vintage_date, date, confirm_provisional, cumulative_provisional,
     confirm, cumulative_confirm,
-    cuml_median, cuml_lower_50, cuml_upper_50
+    cuml_median, cuml_lower_50, cuml_upper_50,
+    cuml_lower_90, cuml_upper_90
   )
 
 # =========================================================================
@@ -155,17 +173,25 @@ vintage_results_df <- bind_rows(lapply(vintage_results, `[[`, "summary")) |>
 vintage_results_df |>
   mutate(vintage_date = as.factor(vintage_date)) |>
   ggplot(aes(date)) +
-  geom_line(aes(y = cumulative_confirm)) +
-  geom_line(aes(y = cumulative_provisional, color = vintage_date)) +
-  geom_line(aes(y = cuml_median, color = vintage_date), linetype = "dashed") +
+  geom_ribbon(
+    aes(
+      ymin = cuml_lower_90,
+      ymax = cuml_upper_90,
+      fill = vintage_date
+    ),
+    alpha = 0.2
+  ) +
   geom_ribbon(
     aes(
       ymin = cuml_lower_50,
       ymax = cuml_upper_50,
       fill = vintage_date
     ),
-    alpha = 0.2
+    alpha = 0.3
   ) +
+  geom_line(aes(y = cumulative_confirm)) +
+  geom_line(aes(y = cumulative_provisional, color = vintage_date)) +
+  geom_line(aes(y = cuml_median, color = vintage_date), linetype = "dashed") +
   scale_color_manual(values = colors) +
   scale_fill_manual(values = colors) +
   facet_wrap(~vintage_date) +
@@ -184,6 +210,7 @@ vintage_results_df |>
 # GENERATE SCORING TABLE
 # =========================================================================
 all_samples <- bind_rows(lapply(vintage_results, `[[`, "samples")) |>
+  filter(type == "estimate based on partial data") |>
   left_join(final_counts, by = "date") |>
   select(-strat)
 

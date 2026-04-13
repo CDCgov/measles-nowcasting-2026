@@ -108,8 +108,7 @@ run_nowcast <- function(
   samples <- fit |>
     get_samples() |>
     filter(
-      variable == "reported_cases",
-      type == "estimate based on partial data"
+      variable == "reported_cases"
     ) |>
     mutate(vintage_date = !!cutoff_date)
 
@@ -122,7 +121,9 @@ run_nowcast <- function(
     reframe(
       cuml_median = median(cuml_cases),
       cuml_lower_50 = quantile(cuml_cases, 0.25),
-      cuml_upper_50 = quantile(cuml_cases, 0.75)
+      cuml_upper_50 = quantile(cuml_cases, 0.75),
+      cuml_lower_90 = quantile(cuml_cases, 0.05),
+      cuml_upper_90 = quantile(cuml_cases, 0.95)
     ) |>
     mutate(vintage_date = !!cutoff_date)
 
