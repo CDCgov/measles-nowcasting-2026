@@ -72,7 +72,8 @@ for (i in seq_along(nowcasts)) {
   # Get summary of incidence nowcast for the vintage
   vintage_results[[i]] <- summary(
     nowcast,
-    type = "parameters", params = "reported_cases"
+    type = "parameters",
+    params = "reported_cases"
   ) |> # nolint
     as_tibble() |>
     select(-type, -strat) |>
@@ -171,7 +172,8 @@ vintage_results_df |>
       ymax = upper_50
     ),
     fill = "#f78f47",
-    linetype = 0, alpha = 0.2
+    linetype = 0,
+    alpha = 0.2
   ) +
   facet_wrap(vintage_date ~ .) +
   scale_x_date(date_labels = "%m/%d", date_breaks = "2 weeks") +
@@ -195,5 +197,6 @@ ggsave(
     out_dir,
     paste0(fit_type, "_nowcast_vs_true_reported_cases.png")
   ),
-  width = 10, height = 6
+  width = 10,
+  height = 6
 )

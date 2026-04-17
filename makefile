@@ -31,5 +31,7 @@ else
     @echo "Skipping state-specific scripts for $(STATE)"
 endif
 
+rerun_nowcasts:
+	Rscript scripts/rerun_all_nowcasts.R
 
-.PHONY: all prepare_outdir run_scripts run_state_scripts
+.PHONY: all prepare_outdir run_scripts run_state_scripts rerun_nowcasts

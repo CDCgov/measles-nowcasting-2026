@@ -21,7 +21,8 @@ if (!config$reporting_delay_type %in% c("fit", "data", "manual")) {
 if (!config$state %in% c("TX", "NM", "SC")) {
   message(
     "Pipeline current designed for: TX, NM, or SC. Current state: ",
-    config$state, ". User should ensure pipeline is
+    config$state,
+    ". User should ensure pipeline is
      set up correctly for this state."
   )
 }
@@ -68,7 +69,8 @@ if (config$state == "TX") {
     filter(
       cdc_entry_date < config$tx_date,
       cdc_entry_date >= config$start_date,
-      delay >= 0, !is.na(delay)
+      delay >= 0,
+      !is.na(delay)
     )
 
   # Only if specified in the config, correct index day for delays
@@ -116,7 +118,8 @@ if (config$state == "NM") {
     filter(
       cdc_entry_date < config$nm_date,
       cdc_entry_date >= config$start_date,
-      delay >= 0, !is.na(delay)
+      delay >= 0,
+      !is.na(delay)
     )
 
   # Correcting index day for delays
@@ -179,7 +182,9 @@ if (config$state == "SC") {
       out_dir,
       paste0("reporting_delay_raw_", config$state, ".png")
     ),
-    plot = p2, width = 7, height = 5
+    plot = p2,
+    width = 7,
+    height = 5
   )
 
   delay_data <- delay_data |>
@@ -223,7 +228,9 @@ ggsave(
     out_dir,
     paste0("reporting_delay_", config$state, ".png")
   ),
-  plot = p1, width = 7, height = 5
+  plot = p1,
+  width = 7,
+  height = 5
 )
 
 # Temporal analysis: delay by month of rash onset
@@ -252,7 +259,8 @@ ggsave(
 # ============================================================================
 cat(
   "Fitting delay distribution using method:",
-  config$reporting_delay_type, "\n"
+  config$reporting_delay_type,
+  "\n"
 )
 
 if (config$reporting_delay_type == "fit") {
@@ -286,10 +294,13 @@ if (config$reporting_delay_type == "fit") {
     seed = config$seed,
   )
 
-  write_rds(fit, file.path(
-    out_dir,
-    paste0("epidist_fit_", config$state, ".rds")
-  ))
+  write_rds(
+    fit,
+    file.path(
+      out_dir,
+      paste0("epidist_fit_", config$state, ".rds")
+    )
+  )
 
   # Helper functions
   add_marginal_dummy_vars <- function(data) {
@@ -334,7 +345,8 @@ if (config$reporting_delay_type == "fit") {
       paste0("reporting_delay_range_", config$state, ".png")
     ),
     epred_figure,
-    width = 7, height = 5
+    width = 7,
+    height = 5
   )
 
   # Create PMF plots
@@ -358,15 +370,18 @@ if (config$reporting_delay_type == "fit") {
       paste0("reporting_delay_pmf_", config$state, ".png")
     ),
     pmf_figure,
-    width = 7, height = 5
+    width = 7,
+    height = 5
   )
 
   # Extract parameters and save delay distribution
   delays <- delay_data$delay[!is.na(delay_data$delay)]
 
   # Bootstrapped fit
-  out_b <- bootstrapped_dist_fit(delays,
-    samples = 2000, bootstraps = 10,
+  out_b <- bootstrapped_dist_fit(
+    delays,
+    samples = 2000,
+    bootstraps = 10,
     dist = "lognormal"
   )
 
@@ -456,5 +471,6 @@ if (config$reporting_delay_type == "fit") {
 
 cat(
   "Delay distribution analysis completed for",
-  config$state, "\n"
+  config$state,
+  "\n"
 )

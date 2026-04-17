@@ -105,7 +105,8 @@ gen_int <- EpiNow2::Gamma(
   # shape controls dispersion; higher shape means less variance.
   # rate is derived from the desired mode: mode = (shape - 1) / rate.
   shape = cfg$gt_shape,
-  rate = (cfg$gt_shape - 1) / cfg$gt_mode, max = cfg$gt_max
+  rate = (cfg$gt_shape - 1) / cfg$gt_mode,
+  max = cfg$gt_max
 )
 inc_per <- EpiNow2::Gamma(
   # max sets the upper support (days) for the distribution.
@@ -161,10 +162,15 @@ vintage_results_df <- bind_rows(lapply(vintage_results, `[[`, "summary")) |>
   left_join(final_counts, by = "date") |>
   mutate(vintage_date = as.Date(vintage_date)) |>
   select(
-    vintage_date, date, confirm_provisional, cumulative_provisional,
-    confirm, cumulative_confirm,
-    cuml_median, cuml_lower_50, cuml_upper_50,
-    cuml_lower_90, cuml_upper_90
+    vintage_date,
+    date,
+    confirm_provisional,
+    cumulative_provisional,
+    confirm,
+    cumulative_confirm,
+    cuml_median,
+    cuml_lower_50,
+    cuml_upper_50
   )
 
 # =========================================================================
@@ -241,10 +247,16 @@ ncast_scored_quant <- score(obj_quant) |>
 # provisional counts and nowcast summaries for scoring table
 nowcast_summary_table <- vintage_results_df |>
   filter(date == vintage_date) |>
-  mutate(nowcast = paste0(
-    cuml_median, " (",
-    cuml_lower_50, "-", cuml_upper_50, ")"
-  ))
+  mutate(
+    nowcast = paste0(
+      cuml_median,
+      " (",
+      cuml_lower_50,
+      "-",
+      cuml_upper_50,
+      ")"
+    )
+  )
 
 # nowcast + metrics summary table
 summary <- tibble(

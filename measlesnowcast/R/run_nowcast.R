@@ -22,16 +22,18 @@
 #'
 #' @export
 run_nowcast <- function(
-    linelist_path,
-    cfg,
-    gen_int_dist,
-    inc_per_dist,
-    reporting_delay,
-    stan_specs,
-    outbreak_start,
-    save_model_fits = FALSE) {
+  linelist_path,
+  cfg,
+  gen_int_dist,
+  inc_per_dist,
+  reporting_delay,
+  stan_specs,
+  outbreak_start,
+  save_model_fits = FALSE
+) {
   cutoff_label <- sub(
-    "^provisional_linelist_(.*)\\.csv$", "\\1",
+    "^provisional_linelist_(.*)\\.csv$",
+    "\\1",
     basename(linelist_path)
   )
   cutoff_date <- as.Date(cutoff_label)
@@ -72,7 +74,6 @@ run_nowcast <- function(
     verbose = interactive()
   )
 
-
   if (save_model_fits) {
     out_rds <- file.path(
       cfg$output_dir,
@@ -98,7 +99,8 @@ run_nowcast <- function(
   # Get summary of incidence nowcast for the vintage
   summary_tbl <- summary(
     fit,
-    type = "parameters", params = "reported_cases"
+    type = "parameters",
+    params = "reported_cases"
   ) |>
     as_tibble() |>
     select(-type, -strat) |>
@@ -111,7 +113,6 @@ run_nowcast <- function(
       variable == "reported_cases"
     ) |>
     mutate(vintage_date = !!cutoff_date)
-
 
   summary_tbl_cumulative <- samples |>
     group_by(sample) |>

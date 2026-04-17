@@ -20,8 +20,10 @@ if (is.na(out_dir) || out_dir == "") {
   config <- read_yaml(file.path("input", "config.yaml"))
   out_dir <- paste0(
     "output/rt_analysis_",
-    config$date, "_",
-    config$reporting_delay_type, "_",
+    config$date,
+    "_",
+    config$reporting_delay_type,
+    "_",
     config$state
   )
 }

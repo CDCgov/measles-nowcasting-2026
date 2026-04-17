@@ -83,8 +83,6 @@ write_rds(
 # ============================================================================
 # SAVE DIAGNOSTIC PLOT
 # ============================================================================
-png(file.path(out_dir, "rt_fit_rw.png"),
-  width = 800, height = 600
-)
+png(file.path(out_dir, "rt_fit_rw.png"), width = 800, height = 600)
 plot(fit_rw)
 dev.off()

@@ -13,8 +13,11 @@
 #' @return Character vector of cutoff linelist file paths.
 #' @export
 prepare_example_linelists <- function(
-    linelist, cutoffs,
-    save_dir, sample_prop = 0.5) {
+  linelist,
+  cutoffs,
+  save_dir,
+  sample_prop = 0.5
+) {
   if (!all(c("rash_date", "report_date") %in% names(linelist))) {
     stop("linelist must contain rash_date and report_date columns")
   }
@@ -32,7 +35,6 @@ prepare_example_linelists <- function(
     linelist_cutoff <- linelist |>
       dplyr::filter(report_date <= (cutoff_date - 1)) |>
       dplyr::arrange(rash_date)
-
 
     # Sample fewer cases leading up to cutoff
     last_week_start <- cutoff_date - 7

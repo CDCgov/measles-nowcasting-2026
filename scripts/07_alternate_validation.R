@@ -102,7 +102,8 @@ vintage_results_df |>
       ymax = high
     ),
     fill = "#f78f47",
-    linetype = 0, alpha = 0.5
+    linetype = 0,
+    alpha = 0.5
   ) +
   facet_wrap(vintage_date ~ .) +
   scale_x_date(date_labels = "%m/%d", date_breaks = "2 weeks") +
@@ -126,7 +127,8 @@ ggsave(
     out_dir,
     paste0("alternate_nowcast_vs_true_reported_cases.png")
   ),
-  width = 10, height = 6
+  width = 10,
+  height = 6
 )
 
 # ============================================================================
@@ -140,7 +142,8 @@ vintage_results_df |>
       ymax = cuml_high,
       fill = vintage_date
     ),
-    linetype = 0, alpha = 0.5
+    linetype = 0,
+    alpha = 0.5
   ) +
   geom_line(aes(y = cuml_mean, col = vintage_date)) +
   geom_point(aes(y = cuml_confirm), color = "black", shape = 19, size = 1) +
@@ -166,5 +169,6 @@ ggsave(
     out_dir,
     paste0("cuml_alternate_nowcast_vs_true_reported_cases.png")
   ),
-  width = 10, height = 6
+  width = 10,
+  height = 6
 )

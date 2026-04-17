@@ -3,17 +3,11 @@ library(dplyr)
 library(readxl)
 library(tidyverse)
 
-# make directory
+# ============================================================================
+# INPUTS AND CONFIGURATION
+# ============================================================================
 out_dir <- Sys.getenv("OUTDIR", unset = "test")
-if (!dir.exists(out_dir)) {
-  dir.create(out_dir, recursive = TRUE)
-}
-
-# add yaml to OUTDIR
-config <- read_yaml(file.path("input", "config.yaml"))
-write_yaml(config, file.path(out_dir, "config.yaml"))
-
-# Read configuration
+config <- read_yaml(file.path(out_dir, "config.yaml"))
 state <- config$state
 ll_file_name <- config$linelist_file_name
 
@@ -180,7 +174,8 @@ if (is.null(raw_data) || nrow(raw_data) == 0) {
 cat("Processed", nrow(raw_data), "records for state:", state, "\n")
 
 # Output cleaned linelists
-write.csv(raw_data,
+write.csv(
+  raw_data,
   file.path(out_dir, "cleaned_linelists.csv"),
   row.names = FALSE
 )
@@ -193,7 +188,8 @@ rash_onset <- aggregate(confirm ~ rash_date, data = raw_data, FUN = sum) |>
     fill = list(confirm = 0)
   )
 
-write.csv(rash_onset,
+write.csv(
+  rash_onset,
   file.path(out_dir, "rash_onset_counts.csv"),
   row.names = FALSE
 )
@@ -210,6 +206,9 @@ linelist_plot <- rash_onset |>
   ) +
   theme_minimal()
 
-ggsave(file.path(out_dir, "linelist_plot.png"),
-  plot = linelist_plot, width = 7, height = 5
+ggsave(
+  file.path(out_dir, "linelist_plot.png"),
+  plot = linelist_plot,
+  width = 7,
+  height = 5
 )

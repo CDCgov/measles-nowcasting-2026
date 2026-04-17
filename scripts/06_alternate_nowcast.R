@@ -71,7 +71,8 @@ if (file.exists(ll_path)) {
     error = function(e) {
       cat(
         "ERROR loading cleaned LL data after re-running cleaning script:",
-        e$message, "\n"
+        e$message,
+        "\n"
       )
       quit(status = 1)
     }
@@ -88,15 +89,20 @@ dat <- dat |>
   filter(!is.na(rash_date) & !is.na(event_date)) |>
   mutate(rash_date = as.Date(rash_date)) |>
   mutate(event_date = as.Date(event_date)) |>
-  mutate(event_date = as.Date(ifelse(
-    event_date < rash_date, rash_date, event_date
-  )))
+  mutate(
+    event_date = as.Date(ifelse(
+      event_date < rash_date,
+      rash_date,
+      event_date
+    ))
+  )
 
 # ============================================================================
 # RUN NOWCAST MODEL
 # ============================================================================
 
-ncast_method <- switch(mode,
+ncast_method <- switch(
+  mode,
   "testing" = "variational",
   "full" = "sampling",
   stop("Invalid alt_nowcast_mode in config.yaml")
@@ -104,7 +110,8 @@ ncast_method <- switch(mode,
 
 cat("Beginning nowcast with method: ", ncast_method, "\n")
 
-ncast <- nowcast(dat,
+ncast <- nowcast(
+  dat,
   true_date = "rash_date",
   report_date = "event_date",
   cores = config$cores,
@@ -121,8 +128,10 @@ saveRDS(
 # SAVE NOWCAST PLOT
 # ============================================================================
 plot(ncast, datesbrakes = "1 week")
-ggsave(file.path(out_dir, paste0("alt_nowcast_plot_", vint, ".png")),
-  width = 8, height = 5
+ggsave(
+  file.path(out_dir, paste0("alt_nowcast_plot_", vint, ".png")),
+  width = 8,
+  height = 5
 )
 
 # ============================================================================
@@ -150,7 +159,8 @@ cuml_ncast <- ncast |>
 # ============================================================================
 # SAVE CUMULATIVE NOWCAST SUMMARY
 # ============================================================================
-write.csv(cuml_ncast,
+write.csv(
+  cuml_ncast,
   file.path(out_dir, paste0("cuml_alt_nowcast_", vint, ".csv")),
   row.names = FALSE
 )
