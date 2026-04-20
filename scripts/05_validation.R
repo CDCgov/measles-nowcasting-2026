@@ -74,7 +74,7 @@ for (i in seq_along(nowcasts)) {
     nowcast,
     type = "parameters",
     params = "reported_cases"
-  ) |> # nolint
+  ) |>
     as_tibble() |>
     select(-type, -strat) |>
     mutate(vintage_date = vintage_date) |>

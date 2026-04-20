@@ -15,12 +15,12 @@
 # LOAD LIBRARIES
 # ============================================================================
 
-# nolint start
+
 ## If you don't have the diseasenowcasting package installed run:
 ## remotes::install_github("RodrigoZepeda/diseasenowcasting",
 ##  dependencies = c("Imports", "Suggests")
 ## )
-# nolint end
+
 
 library(diseasenowcasting)
 library(dplyr)

@@ -290,7 +290,7 @@ Let's compare previous nowcasts to most recent linelists, first for cumulative c
 
 
 ```{r validation, fig.height=12, fig.cap = "Nowcasted cumulative cases compared with reported cases. Each color shows nowcast estimates from each line list. The dotted lines show nowcasted estimates while the solid lines are reported cases up to that line list date. The black line shows the most recent line list and nowcast estimates. If the nowcasts are close to the black line, the nowcast was able to adjust for reporting delays and detect outbreak trends. Note this analysis excludes cases with missing rash onset date."}
-# nolint start
+
 
 most_recent_data <- plotting_cumulative |>
   filter(vintage_date == max(vintage_date)) |>
@@ -334,7 +334,7 @@ plotting_dates |>
       y = cumulative_cases,
       color = factor(vintage_date)
     ),
-    linewidth = .7
+    linewidth = 0.7
   ) +
   geom_line(
     aes(
@@ -343,7 +343,7 @@ plotting_dates |>
       color = factor(vintage_date)
     ),
     linetype = "dashed",
-    linewidth = .7
+    linewidth = 0.7
   ) +
   geom_ribbon(
     aes(
@@ -370,7 +370,7 @@ plotting_dates |>
   theme(
     axis.text.x = element_text(angle = 45, hjust = 1)
   )
-# nolint end
+
 ```
 
 Here we show a table comparing the nowcasted cumulative cases from each vintage to the reported cumulative cases from the most recent line list, along with the number of cases with missing rash onset date for each vintage. Note that we also show estimated cases one week ahead of each line list report date to assess how well the nowcast was able to predict future cases but these models are best used for nowcasting (current time point) rather than forecasting (future time points).
@@ -420,7 +420,7 @@ old_vintage_n <- 4 # comparing new data to model results 4 vintages ago
 
 if (length(vintages) >= (old_vintage_n + 1)) {
   plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
-  prelim_vintage <- as.Date(vintages[length(vintages) - old_vintage_n]) # nolint
+  prelim_vintage <- as.Date(vintages[length(vintages) - old_vintage_n])
 
   old_data <- vintage_results |> filter(vintage_date == prelim_vintage)
   new_data <- vintage_results |> filter(vintage_date == analysis_date)
@@ -520,7 +520,7 @@ if (length(vintages) >= (old_vintage_n + 1)) {
 # delay
 as.data.frame(cleaned_linelist) |>
   mutate(delay = event_date - rash_date) |>
-  filter(is.na(delay) == FALSE) |>
+  filter(!is.na(delay)) |>
   ggplot() +
   geom_bar(
     aes(x = delay)
@@ -535,14 +535,14 @@ as.data.frame(cleaned_linelist) |>
 
 neg_delay <- as.data.frame(cleaned_linelist) |>
   mutate(delay = event_date - rash_date) |>
-  filter(is.na(delay) == FALSE) |>
+  filter(!is.na(delay)) |>
   group_by(delay > -1) |>
   summarize(total = n())
 
 
 delay_dat <- as.data.frame(cleaned_linelist) |>
   mutate(delay = event_date - rash_date) |>
-  filter(is.na(delay) == FALSE)
+  filter(!is.na(delay))
 ```
 
 As of **`r analysis_date`**, a total of **`r round(neg_delay$total[1]/sum(neg_delay$total), 3)*100`** % of delays were negative. Amongst all delays, the mean delay was **`r delay_dat |> summarize(mean_delay = round(mean(delay), 2)) |> pull(mean_delay)`** days. Amongst non-negative delays, the mean delay was **`r delay_dat |> filter(delay > -1) |> summarize(mean_delay = round(mean(delay), 2)) |> pull(mean_delay)`** days.
@@ -551,7 +551,7 @@ As of **`r analysis_date`**, a total of **`r round(neg_delay$total[1]/sum(neg_de
 
 ```{r missing-data, fig.cap = "Percentage of cases with missing rash onset date by event date. For this analysis, we exclude cases with missing rash onset date as this is required input for nowcasting models.", fig.height=5}
 cleaned_linelist |>
-  mutate(rash_missing = ifelse(is.na(rash_date), TRUE, FALSE)) |>
+  mutate(rash_missing = is.na(rash_date)) |>
   ggplot() +
   geom_bar(aes(x = event_date, fill = rash_missing)) +
   scale_fill_manual(

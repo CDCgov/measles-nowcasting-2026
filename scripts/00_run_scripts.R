@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# nolint start
+
 #
 # Alternative to run makefile functionality
 # Runs the complete analysis pipeline based on config.yaml settings
@@ -134,5 +134,3 @@ cat("Analysis date:", DATE, "\n")
 cat("State:", STATE, "\n")
 cat("Delay type:", DELAY_TYPE, "\n")
 cat(paste(rep("=", 60), collapse = ""), "\n\n")
-
-# nolint end

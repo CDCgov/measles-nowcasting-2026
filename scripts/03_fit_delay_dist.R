@@ -140,7 +140,6 @@ if (config$state == "SC") {
 
   delay_date_char <- format(as.Date(config$delay_dataset), "%m%d%y")
 
-
   # Load SC delay dataset from input/
   recent_sc_raw <- list.files(
     path = "input",
@@ -251,7 +250,9 @@ ggsave(
     out_dir,
     paste0("reporting_delay_by_month_", config$state, ".png")
   ),
-  plot = delay_by_month, width = 12, height = 8
+  plot = delay_by_month,
+  width = 12,
+  height = 8
 )
 
 # ============================================================================

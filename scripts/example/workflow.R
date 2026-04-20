@@ -94,9 +94,9 @@ delay_days <- as.integer(linelist$report_date - linelist$rash_date)
 tab <- table(factor(delay_days, levels = all_delays))
 pmf <- as.numeric(tab) / sum(tab)
 
-reporting_delay <- trunc_opts(dist = NonParametric(pmf,
-  max = cfg$delay_max_days
-))
+reporting_delay <- trunc_opts(
+  dist = NonParametric(pmf, max = cfg$delay_max_days)
+)
 
 # ============================================================================
 # MODEL OPTIONS

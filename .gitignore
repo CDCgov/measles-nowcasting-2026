@@ -14,6 +14,7 @@
 /output
 /analysis
 /archive
+/.vscode
 
 # Documents
 *.doc
