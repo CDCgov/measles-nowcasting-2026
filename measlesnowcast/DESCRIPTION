@@ -1,0 +1,41 @@
+Package: measlesnowcast
+Title: Measles Nowcasting and Rt Estimation Tools
+Version: 0.0.0.9000
+Authors@R: c(
+    person("Paige", "Miller", , "yub1@cdc.gov", role = c("aut", "cre")),
+    person("Isobel", "Routledge", , "as83@cdc.gov", role = c("aut", "cre")),
+    person("Emily", "Pollock", , "ruu7@cdc.gov", role = c("aut", "cre")))
+Description: Wrapper functions for real-time analysis of measles outbreaks,
+    including delay distribution estimation, nowcasting, and Rt estimation
+    from line list data. Includes a demonstration workflow using the 1861
+    Hagelloch measles outbreak dataset.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.2
+Imports:
+    diseasenowcasting,
+    DT,
+    epidist,
+    EpiNow2 (>= 1.8.0),
+    ggplot2,
+    ggthemes,
+    ggpubr,
+    here,
+    kableExtra,
+    knitr,
+    lubridate,
+    modelr,
+    readxl,
+    rmarkdown,
+    rstan,
+    scales,
+    scoringutils,
+    tidybayes,
+    writexl,
+    yaml
+Remotes:
+    epinowcast/epidist,
+    RodrigoZepeda/diseasenowcasting
+Depends:
+    tidyverse

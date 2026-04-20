@@ -1,0 +1,30 @@
+data_url: "https://github.com/reconverse/outbreaks/raw/master/data/measles_hagelloch_1861.RData" # source data URL for historic outbreak example
+output_dir: "output/example_nowcast" # directory where example outputs are saved
+seed: 123 # random seed
+cores: 4 # number of cores to use for parallel processing
+samples: 2000 # number of posterior samples
+warmup: 1000 # number of warmup iterations
+chains: 4 # number of MCMC chains
+backend: "rstan" # sampler backend: "rstan" (default) or "cmdstanr" (requires cmdstanr/cmdstan installation)
+
+# Generation interval
+gt_mode: 11.7 # mode for gamma generation interval (days)
+gt_shape: 9.0 # shape for gamma generation interval
+gt_max: 21 # maximum support for generation interval (days)
+
+# Incubation period
+inc_mode: 10.0 # mode for gamma incubation period (days)
+inc_shape: 9.0 # shape for gamma incubation period
+inc_max: 21 # maximum support for incubation period (days)
+
+delay_mean_days: 6.0 # lognormal mean delay from rash onset to report (days)
+delay_sdlog: 0.8 # lognormal sdlog for reporting delay
+delay_max_days: 30 # maximum support for reporting delay (days)
+
+obs_mean: 0.7 # prior mean for observation probability
+obs_sd: 0.25 # prior standard deviation for observation probability
+rt_prior_mean: 1.0 # prior mean for reproduction number
+rt_prior_sd: 1.5 # prior standard deviation for reproduction number
+
+cutoffs: [25, 35, 40] # cutoff days for generating "synthetic" provisional data
+sample_prop: 0.5 # proportion of cases to sample for generating "synthetic" provisional data

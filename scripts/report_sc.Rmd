@@ -1,0 +1,611 @@
+---
+title: "South Carolina Measles Nowcasting Report"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    code_folding: hide
+---
+
+```{css, echo=FALSE}
+.figure p.caption {
+  color: #888888;
+  font-size: 16px;
+  margin-top: 8px;
+
+}
+
+.outbreak-banner {
+  background: linear-gradient(135deg, #0d1a43 0%, #059896 100%);
+  color: white;
+  padding: 25px 30px;
+  margin: 20px 0 30px 0;
+  border-radius: 8px;
+  border-left: 6px solid #068482;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.outbreak-banner h3 {
+  margin-top: 0;
+  margin-bottom: 15px;
+  font-size: 24px;
+  font-weight: bold;
+  color: #ffffff;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+  padding-bottom: 10px;
+}
+
+.outbreak-banner p {
+  font-size: 16px;
+  line-height: 1.6;
+  margin: 0;
+  color: #f0f0f0;
+}
+
+.outbreak-banner strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, warning = FALSE, message = FALSE, verbose = FALSE,
+  fig.width = 10, fig.height = 6
+)
+
+# Load required libraries
+library(tidyverse)
+library(yaml)
+library(knitr)
+library(DT)
+library(EpiNow2)
+library(ggplot2)
+library(ggthemes)
+library(lubridate)
+library(scales)
+library(kableExtra)
+library(ggpubr)
+```
+
+```{r load-data, results ='hide'}
+# Load config file from the output folder
+# (set as working directory in render_sc_report.R)
+config_path <- file.path("config.yaml")
+if (file.exists(config_path)) {
+  config <- read_yaml(config_path)
+  analysis_date <- config$date
+  analysis_state <- config$state
+
+  cat("Analysis Date:", analysis_date, "\n")
+  cat("Analysis State:", analysis_state, "\n")
+} else {
+  stop("Config file not found in: ", config_path)
+}
+
+# Load cleaned linelist
+linelist_path <- file.path("cleaned_linelists.csv")
+if (file.exists(linelist_path)) {
+  cleaned_linelist <- read_csv(linelist_path, show_col_types = FALSE)
+  cat("Loaded", nrow(cleaned_linelist), "records from cleaned linelist\n")
+} else {
+  stop("Cleaned linelist not found in: ", linelist_path)
+}
+
+# Load Rt estimation results
+model_fit_path <- file.path("rt_fit_rw.rds")
+if (file.exists(model_fit_path)) {
+  model_fit <- readRDS(model_fit_path)
+  cat("Loaded Rt estimation results\n")
+} else {
+  stop("Rt fit object not found in: ", model_fit_path)
+}
+
+# read in the results for each line list vintage (incidence)
+vintage_results <- read_csv(
+  paste0("vintage_results_", analysis_date, ".csv"),
+  col_types = cols(
+    date = col_date(format = "%Y-%m-%d"),
+    vintage_date = col_date(format = "%Y-%m-%d")
+  )
+)
+
+# read in the results for each line list vintage (cumulative)
+vintage_results_cuml <- read_csv(
+  paste0("vintage_results_cuml_", analysis_date, ".csv"),
+  col_types = cols(
+    date = col_date(format = "%Y-%m-%d"),
+    vintage_date = col_date(format = "%Y-%m-%d")
+  )
+)
+
+# make df for cumulative plots and tables
+plotting_cumulative <- vintage_results_cuml |>
+  group_by(vintage_date) |>
+  mutate(
+    confirm_temp = ifelse(
+      is.na(confirm_temp) & date <= vintage_date,
+      0,
+      confirm_temp
+    ),
+    confirm = ifelse(is.na(confirm) & date <= vintage_date, 0, confirm)
+  ) |>
+  mutate(cumulative_cases_latest = cumsum(confirm)) |>
+  mutate(cumulative_cases = cumsum(confirm_temp)) |>
+  ungroup()
+
+vintages <- unique(vintage_results_cuml$vintage_date)
+
+# estimates cumulative cases for nowcast
+nowcast_cumulative_cases <- plotting_cumulative |>
+  filter(vintage_date == analysis_date) |>
+  slice_tail() |>
+  pull(cuml_median) |>
+  as.numeric() |>
+  round(0)
+```
+
+Date of line list data: **`r analysis_date`**
+
+<div class="outbreak-banner">
+  <h3>📊 Outbreak Status Summary</h3>
+  <p>
+    Models suggest the outbreak in South Carolina is
+    <strong>
+      `r model_fit |> summary() |> filter(measure == "Expected change in reports") |> pull(estimate)`
+    </strong>
+    (R=`r model_fit |> summary() |> filter(measure == "Effective reproduction no.") |> pull(estimate)`) and has dropped from the peak in late December
+    (R=4.8 (2.7–8.8)). The model estimates `r model_fit |> summary() |> filter(measure == "New infections per day") |> pull(estimate)` new infections per day.
+    When reporting is complete, we expect there will be `r nowcast_cumulative_cases` cumulative cases
+    with rash onset dates through `r analysis_date`. Models do not yet account for cases with missing rash onset dates.
+  </p>
+</div>
+
+
+
+## Measles cases by rash onset date
+
+```{r case-timeline, fig.height=5, fig.cap = "Cases by rash onset date. Cases with missing rash onset are not included in this analysis."}
+# Plot case timeline
+cleaned_linelist |>
+  count(rash_date, name = "cases") |>
+  ggplot(aes(x = rash_date, y = cases)) +
+  geom_col(fill = "black", alpha = 0.7) +
+  geom_vline(
+    xintercept = as.Date(analysis_date),
+    linetype = "dashed", color = "maroon", alpha = 0.7
+  ) +
+  labs(
+    title = "South Carolina Measles Cases by Rash Onset Date",
+    subtitle = paste("Analysis as of", analysis_date),
+    x = "Rash Onset Date",
+    y = "Number of cases\n with rash onset date"
+  ) +
+  scale_x_date(date_labels = "%m/%d", date_breaks = "1 week") +
+  scale_y_continuous(breaks = pretty_breaks()) +
+  theme_minimal() +
+  theme(
+    axis.title = element_text(size = 20, face = "bold"),
+    axis.text = element_text(size = 18),
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    plot.title = element_text(size = 14, face = "bold")
+  )
+```
+
+
+## Nowcasted cases and $R_t$ estimates
+
+### Model description
+
+We use the R package [EpiNow2](https://epiforecasts.io/EpiNow2/index.html) to estimate the time-varying effective reproduction number ($R_t$) and nowcast infections from reported cases, adjusting for reporting delays. Reporting delays are calculated based on the distribution of days from rash onset to event (report) date. We fit a nonparametric distribution to these delays and then assume a generation interval and incubation period based on values from the literature. Specifically we use gamma distributions for the generation interval with a mode of 11.7 days and  incubation period with a mode of 10 days. The model assumes 70% case ascertainment to calculate infections from reported cases but estimates of $R_t$ are not sensitive to assumed values of case ascertainment (infections are simply scaled based on case ascertainment). $R_t$ estimates are sampled from a daily random walk process.
+
+### Model fit
+
+```{r rt-model_fit, fig.height=10, fig.cap = "Estimated reported cases, infections, and time-varying effective reproduction number (Rt) for South Carolina measles outbreak. Green and orange show model estimates based on regions of the data that are more likely to be fully reported and partially reported, respectively."}
+# max date of rash onset in cleaned linelist
+plot_date <- cleaned_linelist |>
+  summarize(max_date = max(rash_date, na.rm = TRUE)) |>
+  pull(max_date) |>
+  as.character()
+
+reports <- plot(model_fit, type = "reports") +
+  scale_x_date(
+    date_labels = "%m/%d",
+    date_breaks = "1 week",
+    limits = as.Date(c("2025-09-22", plot_date))
+  ) +
+  ylab("Reported cases\n with rash onset") +
+  theme_minimal(base_size = 22) +
+  theme(
+    text = element_text(size = 22),
+    legend.position = "none",
+    axis.text.y = element_text(size = 20),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 20),
+    plot.title = element_text(size = 20, face = "bold"),
+    plot.subtitle = element_text(size = 19)
+  )
+
+infections <- plot(model_fit, type = "infections") +
+  scale_x_date(
+    date_labels = "%m/%d",
+    date_breaks = "1 week",
+    limits = as.Date(c("2025-09-22", plot_date))
+  ) +
+  theme_minimal(base_size = 22) +
+  theme(
+    text = element_text(size = 22),
+    legend.position = "none",
+    axis.text.y = element_text(size = 20),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 20),
+    plot.title = element_text(size = 20, face = "bold"),
+    plot.subtitle = element_text(size = 18)
+  )
+
+rt <- plot(model_fit, type = "R") +
+  scale_x_date(
+    date_labels = "%m/%d",
+    date_breaks = "1 week",
+    limits = as.Date(c("2025-09-22", plot_date))
+  ) +
+  theme_minimal(base_size = 22) +
+  theme(
+    text = element_text(size = 22),
+    legend.position = "none",
+    axis.text.y = element_text(size = 20),
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 20),
+    plot.title = element_text(size = 20, face = "bold"),
+    plot.subtitle = element_text(size = 18)
+  )
+
+ggpubr::ggarrange(reports, infections, rt, ncol = 1)
+ggsave(paste0(
+  "Rt_Inf_SC_", analysis_date,
+  ".png"
+), height = 10, width = 15, units = "in")
+
+fit_table <- model_fit |>
+  summary() |>
+  select("measure", "estimate") |>
+  rename(Measure = measure, Estimate = estimate)
+```
+
+
+```{r}
+kable(fit_table) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = TRUE,
+    position = "left"
+  ) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0d1a43")
+```
+
+## Model validation
+
+### Cumulative cases
+
+Let's compare previous nowcasts to most recent linelists, first for cumulative cases:
+
+
+```{r validation, fig.height=12, fig.cap = "Nowcasted cumulative cases compared with reported cases. Each color shows nowcast estimates from each line list. The dotted lines show nowcasted estimates while the solid lines are reported cases up to that line list date. The black line shows the most recent line list and nowcast estimates. If the nowcasts are close to the black line, the nowcast was able to adjust for reporting delays and detect outbreak trends. Note this analysis excludes cases with missing rash onset date."}
+
+
+most_recent_data <- plotting_cumulative |>
+  filter(vintage_date == max(vintage_date)) |>
+  select(date,
+    most_recent_cumulative_cases = cumulative_cases_latest
+  )
+
+
+plotting_dates <- vintage_results_cuml |>
+  expand(date, vintage_date) |>
+  arrange(vintage_date) |>
+  full_join(most_recent_data, by = "date") |>
+  group_by(vintage_date) |>
+  filter(date > vintage_date - 30 & date < vintage_date + 21) ## set plot window
+
+
+## plot with correct colors
+
+col1 <- "#0d1a43"
+col2 <- "#059896"
+
+colors <- c(
+  scales::hue_pal()(length(unique(vintage_results_cuml$vintage_date)) - 1),
+  col1
+)
+
+plotting_dates |>
+  left_join(plotting_cumulative, by = c("date", "vintage_date")) |>
+  ggplot() +
+  geom_line(
+    aes(
+      x = date,
+      y = most_recent_cumulative_cases
+    ),
+    color = col1,
+    linewidth = 0.5
+  ) +
+  geom_line(
+    aes(
+      x = date,
+      y = cumulative_cases,
+      color = factor(vintage_date)
+    ),
+    linewidth = 0.7
+  ) +
+  geom_line(
+    aes(
+      x = date,
+      y = cuml_median,
+      color = factor(vintage_date)
+    ),
+    linetype = "dashed",
+    linewidth = 0.7
+  ) +
+  geom_ribbon(
+    aes(
+      x = date,
+      ymin = cuml_lower_50,
+      ymax = cuml_upper_50,
+      fill = factor(vintage_date)
+    ),
+    alpha = 0.15
+  ) +
+  scale_color_manual(values = colors) +
+  scale_fill_manual(values = colors) +
+  facet_wrap(~vintage_date,
+    scales = "free_x"
+  ) +
+  ggthemes::theme_clean() +
+  labs(
+    title = "Nowcasts (dashed) with 50% range vs vintage data (color) and most recent data (black)",
+    color = "Vintage Date",
+    fill = "Vintage Date",
+    x = "Date of rash onset",
+    y = "Cumulative cases\n with rash onset"
+  ) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  )
+
+```
+
+Here we show a table comparing the nowcasted cumulative cases from each vintage to the reported cumulative cases from the most recent line list, along with the number of cases with missing rash onset date for each vintage. Note that we also show estimated cases one week ahead of each line list report date to assess how well the nowcast was able to predict future cases but these models are best used for nowcasting (current time point) rather than forecasting (future time points).
+
+```{r validation-table}
+missing_rash_cases <- read_csv("missing_rash_cases.csv")
+
+# create table to plot cumulative cases
+tbl_cumulative <- plotting_cumulative |>
+  group_by(vintage_date) |>
+  slice_tail(n = 1) |>
+  mutate(
+    cuml_median = round(cuml_median, 0),
+  ) |>
+  select(
+    vintage_date,
+    cumulative_cases,
+    cuml_median,
+    cumulative_cases_latest
+  ) |>
+  left_join(missing_rash_cases, by = "vintage_date")
+
+colnames(tbl_cumulative) <- c(
+  "Line list date",
+  "Cum. cases with rash onset",
+  "Nowcast median",
+  paste0("Cum. cases with rash onset as of ", analysis_date),
+  "Missing rash onset"
+)
+kable(tbl_cumulative) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = TRUE,
+    position = "left"
+  ) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0d1a43")
+```
+
+### Incident cases
+
+Here we compare modeled nowcasted incident cases from an older line list to the most recent line list (not shown until a number of line lists have been received).
+
+
+```{r, fig.cap = "Validation of daily incidence nowcast (teal dotted line) using an older line list (teal solid line) against the most recent line list (black solid line). The 90% credible interval for reported cases is also shown.", fig.height=6}
+# number of vintages ago to compare new reports to
+old_vintage_n <- 4 # comparing new data to model results 4 vintages ago
+
+if (length(vintages) >= (old_vintage_n + 1)) {
+  plot_date <- as.Date(analysis_date) - 30 # start of x axis for plot
+  prelim_vintage <- as.Date(vintages[length(vintages) - old_vintage_n])
+
+  old_data <- vintage_results |> filter(vintage_date == prelim_vintage)
+  new_data <- vintage_results |> filter(vintage_date == analysis_date)
+
+
+  label_old <- format(prelim_vintage, "%B %d")
+  label_new <- format(as.Date(analysis_date), "%B %d")
+
+  # max date of non zero rash onset in old_data
+  line_date <- old_data |>
+    filter(confirm_temp > 0) |>
+    summarize(max_date = max(date)) |>
+    pull(max_date)
+
+  col1 <- "#0d1a43"
+  col2 <- "#059896"
+  color_values <- setNames(c(col2, col1), c(label_old, label_new))
+
+  # plot validation
+  p <- ggplot() +
+    geom_ribbon(
+      data = old_data,
+      aes(
+        x = date,
+        ymin = lower_90,
+        ymax = upper_90,
+        fill = "90% credible interval"
+      ),
+      linetype = 0,
+      alpha = 0.15
+    ) +
+    geom_line(
+      data = old_data,
+      aes(
+        y = median,
+        x = date,
+        linetype = "Estimated cases (median)"
+      ),
+      color = col2, linewidth = 1.05
+    ) +
+    geom_line(
+      data = new_data,
+      aes(y = confirm, x = date, color = label_new),
+    ) +
+    geom_line(
+      data = old_data,
+      aes(y = confirm_temp, x = date, color = label_old),
+    ) +
+    geom_vline(
+      xintercept = as.Date(line_date),
+      linetype = "dotted", color = "maroon"
+    ) +
+    scale_color_manual(name = "Report date", values = color_values) +
+    scale_fill_manual(
+      name = "",
+      values = c(
+        "90% credible interval" = col2
+      )
+    ) +
+    scale_linetype_manual(
+      name = "Nowcast",
+      values = c(
+        "Estimated cases (median)" = "dotted"
+      )
+    ) +
+    labs(x = "Date of rash onset", y = "Number of cases\n with rash onset", ) +
+    theme_minimal() +
+    theme(
+      axis.title = element_text(size = 20, face = "bold"),
+      axis.text = element_text(size = 18),
+      strip.text = element_text(size = 20),
+      legend.text = element_text(size = 20),
+      legend.title = element_text(size = 20, face = "bold")
+    ) +
+    guides(
+      color = guide_legend(order = 1),
+      shape = "none",
+      # Hide shape legend since it's handled by color
+      fill = guide_legend(order = 2),
+      linetype = guide_legend(order = 2) # Same order as fill to group them
+    ) +
+    xlim(plot_date, as.Date(line_date)) +
+    ylim(0, 100)
+
+  p
+} else {
+  cat("Not enough vintages to produce incidence validation plot.")
+}
+```
+
+
+## Data quality
+
+### Negative reporting delays
+
+```{r delay-dist, fig.cap = "To run nowcast models, we must quantify the reporting delay distribution: the time between rash onset and report date. We assume negative delays are due to contact tracing and correspond to cases reported prior to rash onset. This model has no contact tracing input or ability to handle negative values and so excludes the portion of the delay distribution with negative reporting delays. ", fig.height=5}
+# delay
+as.data.frame(cleaned_linelist) |>
+  mutate(delay = event_date - rash_date) |>
+  filter(!is.na(delay)) |>
+  ggplot() +
+  geom_bar(
+    aes(x = delay)
+  ) +
+  labs(
+    title = "Delays between rash onset and report date, South Carolina",
+    subtitle = paste("Analysis as of", analysis_date),
+    x = "Delay (days)",
+    y = "Count"
+  ) +
+  theme_minimal(base_size = 14)
+
+neg_delay <- as.data.frame(cleaned_linelist) |>
+  mutate(delay = event_date - rash_date) |>
+  filter(!is.na(delay)) |>
+  group_by(delay > -1) |>
+  summarize(total = n())
+
+
+delay_dat <- as.data.frame(cleaned_linelist) |>
+  mutate(delay = event_date - rash_date) |>
+  filter(!is.na(delay))
+```
+
+As of **`r analysis_date`**, a total of **`r round(neg_delay$total[1]/sum(neg_delay$total), 3)*100`** % of delays were negative. Amongst all delays, the mean delay was **`r delay_dat |> summarize(mean_delay = round(mean(delay), 2)) |> pull(mean_delay)`** days. Amongst non-negative delays, the mean delay was **`r delay_dat |> filter(delay > -1) |> summarize(mean_delay = round(mean(delay), 2)) |> pull(mean_delay)`** days.
+
+### Cases with missing rash onset date
+
+```{r missing-data, fig.cap = "Percentage of cases with missing rash onset date by event date. For this analysis, we exclude cases with missing rash onset date as this is required input for nowcasting models.", fig.height=5}
+cleaned_linelist |>
+  mutate(rash_missing = is.na(rash_date)) |>
+  ggplot() +
+  geom_bar(aes(x = event_date, fill = rash_missing)) +
+  scale_fill_manual(
+    name = "Rash onset missing",
+    values = c(col1, col2)
+  ) +
+  xlab("Event date") +
+  ylab("Count") +
+  labs(title = "Count of reports with rash onset missing by date of report") +
+  theme_minimal(base_size = 14)
+```
+
+## Configuration
+
+```{r config-display}
+# Display key configuration parameters
+collapse <- function(x) {
+  y <- config[[x]]
+  ifelse(length(y) > 1, str_c(y, collapse = ", "), y)
+}
+
+# Get git commit info
+git_commit <- tryCatch(
+  {
+    system("git rev-parse --short HEAD", intern = TRUE)
+  },
+  error = function(e) "unknown"
+)
+
+git_tag <- tryCatch(
+  {
+    system("git describe --tags --always", intern = TRUE)
+  },
+  error = function(e) git_commit
+)
+
+config_display <- data.frame(
+  parameter = names(config),
+  value = sapply(X = c(seq_along(names(config))), FUN = collapse)
+) |>
+  filter(parameter %in% c(
+    "state", "date", "start_date", "obs_mean",
+    "rt_prior", "reporting_delay_type", "samples", "seed"
+  ))
+
+
+kable(config_display, caption = "Analysis Configuration") |>
+  kable_styling(
+    bootstrap_options = c("striped", "hover", "condensed"),
+    full_width = FALSE,
+    position = "left"
+  ) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#0d1a43")
+```
+
+**Report Generated**: `r Sys.Date()` \n
+**Git Commit**: `r git_tag` \n

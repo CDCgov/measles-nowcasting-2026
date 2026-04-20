@@ -1,0 +1,24 @@
+state: "SC"                 # state to model
+linelist_file_name: "SC measles LL_"
+date: "2026-03-17"          # date of linelist
+delay_dataset: "2026-03-17" # dataset to use to filter delays from
+start_date: "2025-09-01"    # start date of inclusion for modeling
+eval_days: 14               # duration of evaluation period for scoring
+alt_nowcast_mode: "full"    # "testing" or "full" for alternate nowcast (full is very slow but more accurate)
+gt_mode: 11.7               # mode for gamma distribution of generation time
+gt_shape: 9.0               # shape for gamma distribution of generation time
+gt_days: [0, 29]            # days for gamma distribution of generation time
+inc_mode: 10.0              # mode for gamma distribution of incubation period
+inc_shape: 9.0              # shape for gamma distribution of incubation period
+inc_days: [0, 29]           # days for gamma distribution of incubation period
+reporting_delay_type: "data"  # "data", "fit", or "manual" for reporting delay handling
+correct_index_day: False    # whether to correct the index day for reporting delay
+pdate_upr: 1                # size of window for primary date (rash)
+sdate_upr: 1                # size of window for secondary date (cdc report)
+rt_prior_mean: 1.5          # prior mean for reproduction number
+rt_prior_sd: 0.75            # prior standard deviation for reproduction number
+obs_mean: 0.7               # prior mean for observation probability
+obs_sd: 0.25                # prior standard deviation for observation probability
+cores: 28                   # number of cores to use for parallel processing
+samples: 5000              # number of posterior samples
+seed: 12345                 # random seed
